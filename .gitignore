@@ -1,0 +1,9 @@
+
+.venv/
+.venv-ml/
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.env
+.env.*
+.modal.toml
