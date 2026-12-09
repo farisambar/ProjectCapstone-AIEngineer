@@ -269,9 +269,9 @@ Status akun Modal per 4 Desember 2026: Starter, kredit dan usage limit $1/bulan,
 
 ## 10. Referensi
 
-- [Repository AI Engineer](https://github.com/farisambar/ProjectCapstone-AIEngineer) — `api.py`, `deploy.py`, `requirements.txt`, `model_artifacts_daily_17_simple/`.
+- [Repository AI Engineer](https://github.com/farisambar/ProjectCapstone-AIEngineer) — [Machine_Learning](./), berisi `api.py`, `deploy.py`, `requirements.txt`, dan `model_artifacts_daily_17_simple/`.
 - [Repository Full-Stack](https://github.com/VSaleXD/projek-asah) — `backend/migrations/0001_init.sql`, `backend/src/routes/penjualan.js`, `backend/src/routes/stok.js`, `backend/src/routes/prediksi.js`, `backend/src/repo.js`, `backend/database/ds_seed/fs_seed_bahan_postgresql.csv`.
 - [Repository Data Science](https://github.com/Afdha5678/ProjectCapstone-DataScience) — dataset dan metadata estimasi pemakaian dari penjualan × BoM 2018.
 - [Dokumentasi autentikasi Modal](https://modal.com/docs/guide/webhook-proxy-auth).
 
-Panduan backend didasarkan pada source code ZIP Full-Stack yang tersedia dan file API AI Engineer, bukan pemeriksaan database produksi. Contoh integrasi JavaScript merupakan rancangan untuk diimplementasikan tim Full-Stack; belum dijalankan terhadap backend produksi. Model aktual telah diuji online melalui Google Colab. Hasil evaluasi akurasi aktual XGBoost belum tersedia dalam percakapan ini; jangan memakai metrik model LightGBM lama sebagai metrik deployment saat ini.
+Panduan backend didasarkan pada source code ZIP Full-Stack yang tersedia dan file API AI Engineer, bukan pemeriksaan database produksi. Contoh integrasi JavaScript merupakan rancangan untuk diimplementasikan tim Full-Stack; belum dijalankan terhadap backend produksi. Model aktual telah diuji online melalui Google Colab. Hasil evaluasi XGBoost tersedia pada [final_model_evaluation.csv](model_artifacts_daily_17_simple/final_model_evaluation.csv); kesesuaian artefak dengan bobot deployment online belum diverifikasi ulang. Jangan memakai metrik LightGBM sebagai metrik XGBoost.

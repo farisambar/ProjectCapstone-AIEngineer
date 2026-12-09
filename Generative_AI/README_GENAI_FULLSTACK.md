@@ -54,7 +54,7 @@ GEMINI_MODEL=gemini-3.1-flash-lite
 GENAI_ENABLED=false
 ```
 
-`GENAI_ENABLED` adalah usulan feature flag yang perlu diimplementasikan. Aktifkan hanya setelah izin penggunaan data dan konfigurasi tersedia. Buat API key di [Google AI Studio](https://aistudio.google.com/apikey). Jangan menaruh key pada frontend, GitHub, notebook output, atau log. Rotasi key yang pernah dibagikan. Gunakan free tier tanpa mengaktifkan billing; cek kuota dan ketersediaan model pada akun aktual. Rp0 adalah target, bukan jaminan kuota atau layanan.
+`GENAI_ENABLED` adalah feature flag yang tersedia pada kode referensi dan perlu dikonfigurasi di backend. Aktifkan hanya setelah izin penggunaan data dan konfigurasi tersedia. Buat API key di [Google AI Studio](https://aistudio.google.com/apikey). Jangan menaruh key pada frontend, GitHub, notebook output, atau log. Rotasi key yang pernah dibagikan. Gunakan free tier tanpa mengaktifkan billing; cek kuota dan ketersediaan model pada akun aktual. Rp0 adalah target, bukan jaminan kuota atau layanan.
 
 ## 5. Input Data Contract
 
@@ -286,7 +286,7 @@ const insight = JSON.parse(response.text);
 }
 ```
 
-Verifikasi kompatibilitas skema dengan versi SDK JS yang dipasang. Contoh di atas bukan service lengkap. File referensi `inventoryInsight.js` dan file pendamping direncanakan pada tahap berikutnya.
+Verifikasi kompatibilitas skema dengan versi SDK JS yang dipasang. Contoh di atas bukan service lengkap. File referensi [inventoryInsight.js](./inventoryInsight.js) sudah tersedia, bersama [sample request](./sample_request.json) dan [sample response](./sample_response.json). Integrasi SDK dengan API asli masih perlu diuji.
 
 ## 9. Response Validation
 
@@ -432,7 +432,7 @@ Lima skenario: mixed, all safe, all critical, no forecast, zero forecast. Rata-r
 Notebook belum menguji integrasi Node.js, database produksi, cache, timeout nyata atau seluruh kualitas semantik 31 teks large test. Istilah “habis” pada contoh Tomat kurang presisi untuk proyeksi negatif; angka/status backend tetap otoritatif. Cakupan 262 adalah ukuran simulasi, bukan jumlah bahan aktif produksi yang terverifikasi. Tidak ada perubahan pada XGBoost, Modal atau website melalui dokumen ini.
 
 - [Notebook eksperimen](./GenAI_Inventory_Insight.ipynb)
-- [Panduan integrasi ML](../README_FULLSTACK.md)
+- [Panduan integrasi ML](../Machine_Learning/README_FULLSTACK.md)
 - [Repository Full-Stack](https://github.com/VSaleXD/projek-asah)
 - [Gemini API documentation](https://ai.google.dev/gemini-api/docs)
 - [Structured output](https://ai.google.dev/gemini-api/docs/structured-output)

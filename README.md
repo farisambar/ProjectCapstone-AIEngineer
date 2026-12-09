@@ -1,4 +1,4 @@
-# Daily Ingredient Usage Forecasting — Ale's Place Cipoho
+# AI Inventory Forecasting & Insight — Ale's Place Cipoho
 
 **Capstone A26-CS218 · Stok Makanan Sudah Habis · Asah 2026**  
 **Track:** Next-Gen AI Engineer
@@ -14,8 +14,10 @@ Ale's Place Cipoho merupakan restoran yang melakukan pemeriksaan dan pencatatan 
 | Horizon | H+1 (satu hari ke depan) |
 | Cakupan | 17 bahan: 11 sayuran dan 6 bumbu segar |
 | Algoritma kandidat | XGBoost dan LightGBM |
-| Model final | LightGBM — Shallow Trees |
-| Status | Pengembangan dan pengujian model selesai; integrasi REST API dan Generative AI belum diimplementasikan |
+| Model final | XGBoost — Shallow Trees (v2.1.0) |
+| Status | Model ML dan REST API tersedia; eksperimen GenAI selesai; integrasi website perlu verifikasi |
+
+Fitur tambahan **AI Inventory Insight** menggunakan Gemini untuk menjelaskan kondisi seluruh persediaan, dengan angka prediksi dan rekomendasi pembelian berasal dari backend, bukan dari LLM.
 
 ## 2. Dataset dan Cakupan Bahan
 
@@ -81,17 +83,17 @@ Metrik evaluasi: MAE dan RMSE (gram), R², serta WAPE (jumlah kesalahan absolut 
 
 | Model | MAE ↓ | RMSE ↓ | R² ↑ | WAPE ↓ |
 |---|---:|---:|---:|---:|
-| LightGBM Global 121 (pembanding) | 34,55 | 58,18 | 0,7707 | 47,59% |
-| **LightGBM 17 — Shallow Trees** | **38,68** | **67,73** | **0,6893** | **53,29%** |
-| XGBoost 17 — Shallow Trees | 39,24 | 68,59 | 0,6813 | 54,06% |
-| LightGBM 17 — Deep Trees | 39,40 | 69,92 | 0,6688 | 54,27% |
-| LightGBM 17 — Default | 39,44 | 70,69 | 0,6615 | 54,34% |
-| XGBoost 17 — Default | 40,87 | 68,64 | 0,6808 | 56,30% |
-| Seasonal Naive 7 Days | 40,92 | 73,51 | 0,6339 | 56,37% |
-| XGBoost 17 — Deep Trees | 44,67 | 73,70 | 0,6320 | 61,54% |
-| Moving Average 7 Days | 47,12 | 83,25 | 0,5305 | 64,91% |
+| LightGBM Global 121 (reproduksi v1) | 34.55 | 58.18 | 0.7707 | 47.59% |
+| XGBoost 17 — Shallow Trees | 38.09 | 65.71 | 0.7075 | 52.48% |
+| LightGBM 17 — Shallow Trees | 38.68 | 67.73 | 0.6893 | 53.29% |
+| LightGBM 17 — Deep Trees | 39.40 | 69.92 | 0.6688 | 54.27% |
+| LightGBM 17 — Default | 39.44 | 70.69 | 0.6615 | 54.34% |
+| Seasonal Naive 7 Days | 40.92 | 73.51 | 0.6339 | 56.37% |
+| XGBoost 17 — Default | 42.12 | 72.28 | 0.6461 | 58.03% |
+| XGBoost 17 — Deep Trees | 43.73 | 74.02 | 0.6289 | 60.24% |
+| Moving Average 7 Days | 47.12 | 83.25 | 0.5305 | 64.91% |
 
-**Alasan pemilihan:** LightGBM — Shallow Trees memiliki WAPE validation terendah di antara kandidat yang dilatih khusus pada 17 bahan. Model global memiliki skor lebih baik, tetapi tidak dipilih karena cakupan final proyek dibatasi pada 17 bahan.
+**Alasan pemilihan:** XGBoost — Shallow Trees memiliki WAPE validation terendah di antara kandidat khusus 17 bahan. Pembanding global 121 bahan lebih baik, tetapi cakupan deployment tetap 17 bahan.
 
 ### Hyperparameter Tuning
 
@@ -104,9 +106,9 @@ Metrik evaluasi: MAE dan RMSE (gram), R², serta WAPE (jumlah kesalahan absolut 
 | Algoritma | WAPE Default | WAPE terbaik | Penurunan relatif |
 |---|---:|---:|---:|
 | LightGBM | 54,34% | 53,29% | 1,93% |
-| XGBoost | 56,30% | 54,06% | 3,99% |
+| XGBoost | 58,03% | 52,48% | 9,57% |
 
-Konfigurasi final LightGBM juga menggunakan `num_leaves=16`, `subsample=0.8`, `subsample_freq=1`, `colsample_bytree=0.8`, dan `random_state=42`.
+Konfigurasi XGBoost menggunakan `objective=reg:squarederror`, `tree_method=hist`, `subsample=0.8`, `colsample_bytree=0.8`, dan `n_jobs=2`.
 
 ## 5. Evaluasi Akhir
 
@@ -114,144 +116,33 @@ Model terpilih dilatih ulang pada data fitting dan validation, kemudian diuji pa
 
 | Model | MAE ↓ | RMSE ↓ | R² ↑ | WAPE ↓ |
 |---|---:|---:|---:|---:|
-| LightGBM Global 121 (pembanding) | 39,41 | 78,10 | 0,7586 | 44,21% |
-| **LightGBM 17 — Shallow Trees** | **40,18** | **78,88** | **0,7537** | **45,07%** |
-| Seasonal Naive 7 Days | 50,92 | 95,96 | 0,6356 | 57,12% |
-| Moving Average 7 Days | 60,77 | 115,53 | 0,4718 | 68,16% |
+| LightGBM Global 121 (reproduksi v1) | 39.41 | 78.10 | 0.7586 | 44.21% |
+| XGBoost 17 — Shallow Trees | 40.85 | 79.67 | 0.7488 | 45.82% |
+| Seasonal Naive 7 Days | 50.92 | 95.96 | 0.6356 | 57.12% |
+| Moving Average 7 Days | 60.77 | 115.53 | 0.4718 | 68.16% |
 
 Model final mengungguli kedua baseline, tetapi WAPE pembanding global sedikit lebih rendah. Evaluasi per bahan tersedia dalam `per_ingredient_evaluation.csv`; kesalahan relatif pada beberapa bahan, terutama Selada dan Lettuce, masih tinggi.
 
 Evaluasi dilakukan secara *rolling one-step-ahead* menggunakan histori yang tersedia hingga H−1, bukan prediksi 31 hari dari satu tanggal. Periode test juga telah digunakan pada eksperimen sebelumnya sehingga tidak merupakan pengujian independen baru.
 
-## 6. Inference dan Panduan Integrasi Full-Stack
+## 6. Inference dan REST API
 
-### 6.1 Artefak dan kontrak input
+Model v2.1.0 disediakan melalui FastAPI dan deployment Modal. Inference tidak memerlukan training ulang. Layanan yang dilaporkan telah diuji online: `https://hazard180rb--daily-ingredient-forecast-serve.us-east.modal.run`. Akses menggunakan Modal Proxy Token (`Modal-Key`, `Modal-Secret`) dari backend saja.
 
-File `model_artifacts_daily_17_simple/daily_ingredient_usage_forecaster.joblib` berisi model terlatih, encoder, daftar ID bahan, konfigurasi, fitur, dan versi dependensi. **Inference tidak membutuhkan training ulang.** Gunakan versi library sesuai `library_versions` dalam bundle (lihat bagian 8).
-
-| Input | Ketentuan |
+| Endpoint | Fungsi |
 |---|---|
-| `prediction_date` | Tanggal target (H+1), format `YYYY-MM-DD`, kalender Asia/Jakarta |
-| `is_store_closed`, `is_ramadan_period` | Status untuk tanggal target: 0 atau 1 |
-| `history` | DataFrame dengan 476 baris histori yang diperlukan (17 bahan × 28 hari kalender sebelum tanggal target) |
+| `GET /health` | Status, algoritma, versi model |
+| `GET /ingredients` | 17 ID bahan yang didukung |
+| `POST /predict` | Prediksi pemakaian H+1 |
+| `GET /docs`, `GET /openapi.json` | Dokumentasi API |
 
-Kolom histori yang diperlukan oleh `build_inference_features()`:
+Request `/predict` berisi `prediction_date` (YYYY-MM-DD), `is_store_closed` dan `is_ramadan_period` (0/1), serta `history` berisi tepat 476 baris (17 bahan × 28 hari sebelumnya). Setiap baris berisi `tanggal`, `id_bahan` (integer DS), `total_pemakaian` (finite, nonnegatif), `satuan_dasar` (`gram`). Histori harus lengkap tanpa duplikasi; data belum tercatat tidak boleh dianggap nol. Input invalid menghasilkan HTTP 422. Response berisi `model_version` dan `predictions` (tanggal, id_bahan, nama_bahan, satuan_dasar, predicted_usage).
 
-| Kolom | Tipe / isi |
-|---|---|
-| `tanggal` | Tanggal pemakaian, dari H−28 sampai H−1 |
-| `id_bahan` | Integer ID Data Science, sesuai `supported_ingredients.csv` |
-| `total_pemakaian` | Angka pemakaian harian dalam gram, finite dan nonnegatif |
-| `satuan_dasar` | `gram` |
-
-Satu baris per ID bahan per tanggal. Hari tanpa pemakaian boleh bernilai 0 jika data memang lengkap; data yang belum tercatat tidak boleh dianggap nol. Nama bahan dan kategori vendor untuk model diambil dari bundle. Fungsi inference membentuk 17 fitur sebagaimana bagian 3.
-
-### 6.2 Menyiapkan histori dari backend
-
-Berdasarkan source code repository Full-Stack yang tersedia, tabel `bahan` menggunakan UUID, sedangkan model menggunakan ID integer Data Science.
-
-1. Cocokkan `supported_ingredients.csv` dengan `backend/database/ds_seed/fs_seed_bahan_postgresql.csv` melalui `id_bahan_ds`, lalu petakan ke UUID aktual tabel `bahan`. Simpan mapping 17 ID dan pastikan satuan gram; jangan menganggap ID seed sebagai UUID produksi.
-2. Ambil histori dari `stok_movement` dengan `tipe = 'penjualan'` dan `jumlah < 0`. Agregasikan `SUM(-jumlah)` per UUID dan tanggal untuk H−28 hingga H−1. Pastikan definisi resep dan pemakaian konsisten dengan dataset training. Jangan memasukkan pembelian atau koreksi stok opname sebagai pemakaian penjualan.
-3. Bentuk histori dengan empat kolom pada bagian 6.1 dan pastikan seluruh 17 bahan memiliki 28 tanggal lengkap. Endpoint `GET /api/v1/stok/pergerakan` memiliki batas 500 baris per request dan tidak menyediakan pagination pada source yang diperiksa; agregasi langsung di backend lebih sesuai agar histori tidak terpotong.
-
-### 6.3 Menjalankan inference tanpa training
-
-Pada service Python, gunakan `pandas`, `numpy`, `joblib`, dan versi library model yang sesuai. Salin definisi berikut dari notebook (cukup definisi, tanpa menjalankan cell training atau pengujian):
-
-- `CAL` dan `HIST` dari **2.2 Menentukan Fitur Input**.
-- `predict()` dari **4.1 Metrik Evaluasi dan Baseline**.
-- `build_inference_features()` dan `predict_batch()` dari **8.1** dan **8.2**.
-
-Contoh uji lokal setelah definisi tersebut tersedia:
-
-```python
-import joblib
-import numpy as np
-import pandas as pd
-
-bundle = joblib.load(
-    'model_artifacts_daily_17_simple/daily_ingredient_usage_forecaster.joblib'
-)
-history = pd.read_csv('daily_usage_full_features.csv')
-
-batch = build_inference_features(
-    history, '2026-11-01',
-    is_store_closed=0, is_ramadan_period=0, bundle=bundle
-)
-result = predict_batch(batch, bundle)
-print(result)
-```
-
-Contoh ini memakai data historis hingga 31 Oktober 2026, dengan asumsi restoran buka dan bukan Ramadan pada tanggal target. Untuk produksi, ganti `history`, tanggal target dan kedua flag dengan data aktual sesuai bagian 6.1–6.2. Tidak perlu memakai CSV training pada setiap inference.
-
-Output aktual contoh uji lokal (sebagian, dibulatkan dua desimal):
-
-| tanggal | id_bahan | nama_bahan | satuan_dasar | predicted_usage |
-|---|---:|---|---|---:|
-| 2026-11-01 | 7 | BAWANG BOMBAY | gram | 150,61 |
-| 2026-11-01 | 8 | BAWANG DAUN | gram | 243,22 |
-| 2026-11-01 | 9 | BAWANG PUTIH | gram | 224,39 |
-
-Output lengkap berisi 17 baris. Notebook menguji reload model, konsistensi fitur, batch prediction, serta penolakan ID tidak didukung, satuan salah, dan histori tidak lengkap.
-
-### 6.4 Mengirim hasil ke website
-
-Backend Full-Stack telah memiliki endpoint penerima `POST /api/v1/prediksi` pada `backend/src/routes/prediksi.js`. Endpoint ini **menerima hasil prediksi**, bukan menjalankan model ML. Kontraknya:
-
-| Output model | Field API Full-Stack |
-|---|---|
-| `tanggal` | `tanggal` (YYYY-MM-DD) |
-| `id_bahan` | `bahan_id` (UUID hasil mapping) |
-| `predicted_usage` | `jumlah_prediksi` (gram, nonnegatif) |
-| `bundle['model_version']` | `model_versi` (di level payload) |
-
-Contoh payload berikut menggunakan alternatif `nama_bahan` yang juga diterima endpoint (nama harus cocok dengan master database; UUID lebih disarankan):
-
-```json
-{
-  "model_versi": "ae-daily17-2.1.0",
-  "data": [
-    {
-      "tanggal": "2026-11-01",
-      "nama_bahan": "BAWANG BOMBAY",
-      "jumlah_prediksi": 150.608
-    }
-  ]
-}
-```
-
-Untuk uji pengiriman melalui CSV, backend menyediakan `backend/scripts/push_prediksi_api.py`. Siapkan file dari hasil inference:
-
-```python
-# uuid_map: dict {id_bahan_ds: UUID aktual database}, disediakan backend
-api_rows = result.assign(bahan_id=result['id_bahan'].map(uuid_map))
-assert api_rows['bahan_id'].notna().all(), 'Mapping UUID belum lengkap'
-api_rows['tanggal'] = pd.to_datetime(api_rows['tanggal']).dt.strftime('%Y-%m-%d')
-api_rows = api_rows.rename(columns={'predicted_usage': 'jumlah_prediksi'})
-api_rows[['tanggal', 'bahan_id', 'jumlah_prediksi']].to_csv(
-    'forecast_for_api.csv', index=False
-)
-```
-
-Dari root repository Full-Stack, setelah file CSV tersedia, contoh perintah untuk **environment pengujian lokal**:
-
-```bash
-python backend/scripts/push_prediksi_api.py --api-url http://localhost:3000/api/v1 --mode csv --csv forecast_for_api.csv --model-versi ae-daily17-2.1.0
-```
-
-Jika autentikasi staf diaktifkan, gunakan header `x-kode-akses` atau argumen `--kode-akses` dengan nilai dari konfigurasi tim. Respons sukses adalah HTTP 201; hasil dapat diperiksa dengan `GET /api/v1/prediksi?tanggal=YYYY-MM-DD`. Endpoint melakukan upsert berdasarkan tanggal dan UUID sehingga pengiriman ulang dapat mengganti prediksi sebelumnya; lakukan pengujian di lokal/staging terlebih dahulu.
-
-### 6.5 Pembagian integrasi dan status
-
-- AI Engineer: menyediakan model, pembentukan fitur, validasi input, inference, dan REST API Python untuk menjalankan prediksi.
-- Full-Stack: menyiapkan histori, mapping UUID, memanggil layanan AI, menyimpan hasil, dan menampilkan prediksi pada website.
-- Model hanya mendukung 17 bahan. Bahan lain tidak boleh dianggap memiliki prediksi ML bernilai nol. Jika memakai baseline untuk bahan lain, tampilkan sumber prediksinya secara terpisah.
-
-Panduan ini merupakan rancangan integrasi berdasarkan source code Full-Stack dalam `projek-asah-main.zip` (schema `backend/migrations/0001_init.sql`, route `backend/src/routes/stok.js` dan `backend/src/routes/prediksi.js`, serta script pengirim CSV). **REST API Python, koneksi produksi, dan pengujian end-to-end website belum diimplementasikan.** Contoh inference lokal telah diuji; contoh pengiriman tidak dijalankan ke server.
+Panduan mapping UUID, histori, autentikasi dan integrasi: [README_FULLSTACK.md](Machine_Learning/README_FULLSTACK.md). AI Engineer menyediakan layanan AI; Full-Stack menyiapkan histori, memanggil API, menyimpan hasil, menghitung rekomendasi dan menampilkan UI. Integrasi produksi belum diverifikasi pada pembaruan README ini.
 
 ## 7. Cara Menjalankan
 
-1. Buka [notebook](Daily_Ingredient_Usage_Forecasting_17_Bahan.ipynb) di Google Colab.
+1. Buka [notebook](Machine_Learning/Daily_Ingredient_Usage_Forecasting_17_Bahan.ipynb) di Google Colab.
 2. Unggah empat CSV dataset ke `/content` (tanpa ekstraksi ZIP di notebook).
 3. Gunakan runtime CPU, lalu pilih **Runtime → Run all**.
 4. Unduh hasil dari folder `model_artifacts_daily_17_simple/`.
@@ -259,19 +150,34 @@ Panduan ini merupakan rancangan integrasi berdasarkan source code Full-Stack dal
 Struktur file dokumentasi dan output yang dihasilkan:
 
 ```text
-README.md
-Daily_Ingredient_Usage_Forecasting_17_Bahan.ipynb
-model_artifacts_daily_17_simple/
-├── daily_ingredient_usage_forecaster.joblib
-├── supported_ingredients.csv
-├── model_experiments.csv
-├── hyperparameter_tuning.csv
-├── tuning_improvement.csv
-├── final_model_evaluation.csv
-├── per_ingredient_evaluation.csv
-├── test_predictions.csv
-└── batch_prediction_results.csv
+ProjectCapstone-AIEngineer/
+├── README.md
+├── .gitignore
+├── Machine_Learning/
+│   ├── README_FULLSTACK.md
+│   ├── api.py
+│   ├── deploy.py
+│   ├── requirements.txt
+│   ├── Daily_Ingredient_Usage_Forecasting_17_Bahan.ipynb
+│   └── model_artifacts_daily_17_simple/
+│       ├── daily_ingredient_usage_forecaster.joblib
+│       ├── supported_ingredients.csv
+│       ├── model_experiments.csv
+│       ├── hyperparameter_tuning.csv
+│       ├── tuning_improvement.csv
+│       ├── final_model_evaluation.csv
+│       ├── per_ingredient_evaluation.csv
+│       ├── test_predictions.csv
+│       └── batch_prediction_results.csv
+└── Generative_AI/
+    ├── GenAI_Inventory_Insight.ipynb
+    ├── README_GENAI_FULLSTACK.md
+    ├── inventoryInsight.js
+    ├── sample_request.json
+    └── sample_response.json
 ```
+
+Untuk deployment berikutnya (bukan langkah wajib sekarang), jalankan dari root repository dengan environment Modal yang sudah dikonfigurasi: `modal deploy Machine_Learning/deploy.py`. Struktur baru belum diuji melalui redeployment.
 
 ## 8. Sumber dan Teknologi
 
@@ -279,25 +185,54 @@ model_artifacts_daily_17_simple/
 - Referensi daftar bahan: dokumen stok restoran *FIX WORD GUDANG BARANG, LIST SO, LIST REPACK DLL*.
 - Repository integrasi: [Tim Full-Stack](https://github.com/VSaleXD/projek-asah/tree/main).
 
-| Library / tool | Fungsi | Versi referensi |
-|---|---|---|
-| [Python](https://www.python.org/) | Bahasa pemrograman | 3.13.5 |
-| [Pandas](https://pandas.pydata.org/docs/) | Manipulasi data | 2.2.3 |
-| [NumPy](https://numpy.org/doc/) | Komputasi numerik | 2.3.5 |
-| [Scikit-learn](https://scikit-learn.org/stable/) | Encoding dan metrik | 1.8.0 |
-| [XGBoost](https://xgboost.readthedocs.io/) | Model regresi | 3.1.3 |
-| [LightGBM](https://lightgbm.readthedocs.io/) | Model regresi | 4.6.0 |
-| [Matplotlib](https://matplotlib.org/stable/) | Visualisasi | 3.10.8 |
-| [Joblib](https://joblib.readthedocs.io/) | Penyimpanan model | 1.5.3 |
-| [Google Colab](https://colab.research.google.com/) / [Jupyter](https://jupyter.org/) | Notebook | — |
-| [IPython](https://ipython.readthedocs.io/) | Menampilkan tabel notebook | — |
+Versi dependensi deployment tercatat pada [requirements.txt](Machine_Learning/requirements.txt):
 
-Notebook juga menggunakan standard library Python `pathlib` dan `importlib.metadata`. Versi enam dependensi utama dicatat dalam bundle model. Gunakan versi yang kompatibel saat inference. Hasil dapat sedikit berbeda antar versi library/runtime. Tidak ada API eksternal yang dipanggil pada tahap modeling.
+| Library | Versi |
+|---|---|
+| pandas | 2.2.3 |
+| numpy | 2.4.6 |
+| scikit-learn | 1.6.1 |
+| xgboost | 3.4.1 |
+| lightgbm | 4.6.0 |
+| joblib | 1.6.0 |
+| fastapi | 0.165.1 |
+| uvicorn | 0.55.0 |
 
-## 9. Keterbatasan dan Status Proyek
+Python 3.13 pada image Modal; notebook menggunakan Google Colab/Jupyter, Matplotlib dan IPython. Versi training tersimpan pada `library_versions` dalam bundle. Versi deployment di atas berasal dari file konfigurasi, bukan pemeriksaan runtime online.
+
+## 9. Generative AI — AI Inventory Insight
+
+Model proprietary Google Gemini `gemini-3.1-flash-lite` digunakan melalui Gemini API. Notebook menggunakan `google-genai` (constraint `>=2.34,<3`), Pydantic, pandas dan IPython. Referensi integrasi backend JavaScript menggunakan `@google/genai`.
+
+- [Google AI Studio](https://aistudio.google.com/) dan [Gemini API documentation](https://ai.google.dev/gemini-api/docs).
+- [Notebook eksperimen](Generative_AI/GenAI_Inventory_Insight.ipynb).
+- [Panduan integrasi Full-Stack](Generative_AI/README_GENAI_FULLSTACK.md).
+- [Kode referensi JavaScript](Generative_AI/inventoryInsight.js), system prompt V3 (tertanam dalam kode JavaScript dan panduan integrasi), [sample request](Generative_AI/sample_request.json), [sample response](Generative_AI/sample_response.json).
+
+### Alur dan batasan
+
+Backend menyiapkan snapshot seluruh bahan, stok saat ini, minimum, satuan, ketersediaan prediksi, prediksi H+1, proyeksi sisa dan rekomendasi yang sudah dihitung. Status dan prioritas dihitung deterministik. Gemini menghasilkan penjelasan masalah dan tindakan dalam JSON terstruktur; validator memeriksa ID prioritas, kelengkapan, duplikasi dan teks. Jika gagal, sistem menggunakan fallback rule-based. Prediksi nol berbeda dari prediksi tidak tersedia. XGBoost tetap terbatas pada 17 bahan; bahan lain dianalisis berdasarkan stok saat ini jika tidak memiliki prediksi.
+
+### Evaluasi fungsional (data sintetis)
+
+| Pengujian | Lulus / total |
+|---|---:|
+| Inventory scenarios | 5/5 |
+| Invalid response | 6/6 |
+| Large inventory | 1/1 |
+| Fallback mechanism | 2/2 |
+| Total | 14/14 |
+
+Output notebook Colab mencatat rata-rata 0,82 detik pada lima skenario enam bahan. Pengujian 262 bahan sintetis (17 dengan prediksi, 245 tanpa prediksi) menghasilkan 31/31 prioritas dalam 22,67 detik. Hasil 100% adalah pass rate fungsional, bukan akurasi model atau jaminan bebas hallucination. Fallback diuji dengan simulasi kegagalan. Integrasi JavaScript dengan API asli dan website belum diverifikasi.
+
+### Konfigurasi dan privasi
+
+Konfigurasi backend `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GENAI_ENABLED=false` diserahkan langsung ke tim Full-Stack sebagai template terpisah; `.env.example` tidak disimpan di repository ini. API key asli hanya di environment backend, tidak di GitHub. Aktifkan setelah izin perusahaan, konfigurasi dan kuota dikonfirmasi. Jangan kirim histori transaksi, resep, harga, data pelanggan atau supplier. Free tier merupakan target Rp0, bukan jaminan. Gunakan tombol on-demand, cache dan timeout sesuai panduan integrasi.
+
+## 10. Keterbatasan dan Status Proyek
 
 - Target merupakan estimasi dari transaksi NutaCloud × BoM 2018 dengan cakupan 59% volume porsi, bukan pengukuran konsumsi fisik.
-- Model memprediksi pemakaian H+1, bukan saldo stok atau jumlah pembelian; WAPE 45,07% menunjukkan kesalahan masih cukup besar.
+- Model memprediksi pemakaian H+1, bukan saldo stok atau jumlah pembelian; WAPE 45,82% menunjukkan kesalahan masih cukup besar.
 - Model hanya mendukung 17 ID yang terdaftar dan membutuhkan histori terbaru yang konsisten dengan data training.
 
 | Main Quest | Status |
@@ -305,9 +240,11 @@ Notebook juga menggunakan standard library Python `pathlib` dan `importlib.metad
 | 1. Penjelasan permasalahan | Selesai |
 | 2. Pengembangan model ML | Selesai |
 | 3. Preprocessing | Selesai |
-| 4. Dokumentasi sumber data dan library | Selesai untuk tahap modeling |
-| 5. Generative AI | Belum diimplementasikan |
+| 4. Dokumentasi sumber data dan library | Tercantum untuk ML, API dan GenAI |
+| 5. Generative AI | Eksperimen selesai; handover dan integrasi website menunggu |
 | 6. Perbandingan dan pemilihan model | Selesai |
-| 7. REST API bersama Full-Stack | Belum diimplementasikan |
+| 7. REST API bersama Full-Stack | API ML online dilaporkan teruji; end-to-end belum diverifikasi |
 
 Side Quest modeling yang dikerjakan: hyperparameter tuning dan evaluasi data uji. Class balancing tidak diterapkan karena tugas ini merupakan regresi.
+
+**Catatan verifikasi:** metrik ML diambil dari CSV snapshot repository, bukan pengujian ulang atau pemeriksaan bobot model online. Hasil GenAI diambil dari output notebook final.
