@@ -1,0 +1,387 @@
+openapi: 3.0.3
+info:
+  title: Ale's Place - AI Inventory Insight
+  version: 3.0.0
+  description: Draft kontrak integrasi A26-CS218 berdasarkan API_CONTRACT.md dan snapshot Full-Stack. Kode referensi route tersedia dan telah diuji offline dengan mock; belum terintegrasi atau ter-deploy pada backend Full-Stack. Provider 429/503 ditangani fallback HTTP 200 jika snapshot valid. Tidak ada rate limit aplikasi atau HTTP 503 backend khusus yang dijanjikan.
+servers:
+- url: /
+  description: Relatif terhadap host backend; belum tersedia untuk Try it out.
+paths:
+  /api/v1/prediksi/inventory-insight:
+    post:
+      summary: Generate AI Inventory Insight (usulan)
+      operationId: generateInventoryInsight
+      description: Backend mengambil saldo terkini seluruh bahan aktif dan prediksi tersimpan H+1 (DS atau ML). Tidak menerima data stok dari browser. Autentikasi wajib jika KODE_AKSES dikonfigurasi; middleware FS melewati pemeriksaan jika kosong.
+      security:
+      - KodeAkses: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InsightRequest'
+            example:
+              tanggal: '2026-12-10'
+      responses:
+        '200':
+          description: 'Analisis berhasil, termasuk fallback. Contoh sintetis; adapter database menghasilkan is_simulated=false. Prediksi hilang: jumlah_prediksi, proyeksi_sisa, rekomendasi_belanja null. Prediksi nol tetap 0. Fallback: model null, source RULE_BASED, fallback_used true; sukses AI: fallback_reason null.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsightResponse'
+              examples:
+                gemini:
+                  summary: Ilustrasi Gemini
+                  value:
+                    data:
+                      tanggal_stok: '2026-12-09'
+                      tanggal_prediksi: '2026-12-10'
+                      is_simulated: true
+                      model: gemini-3.1-flash-lite
+                      insight_version: 3.0.0
+                      ringkasan:
+                        total_bahan: 6
+                        perlu_perhatian: 3
+                        proyeksi_aman: 2
+                        tanpa_prediksi: 2
+                      prioritas:
+                      - nama: Tomat
+                        satuan: gram
+                        level_prioritas: 2
+                        tingkat_urgensi: KRITIS
+                        stok: 500
+                        stok_minimum: 1000
+                        prediksi_tersedia: true
+                        jumlah_prediksi: 800
+                        proyeksi_sisa: -300
+                        status_saat_ini: DI_BAWAH_MINIMUM
+                        status_proyeksi: HABIS_ATAU_KURANG
+                        rekomendasi_belanja: 2300
+                        masalah: Stok Tomat di bawah minimum dan diproyeksikan tidak mencukupi kebutuhan besok.
+                        tindakan: Lakukan pengadaan sesuai rekomendasi sistem.
+                      - nama: Saus Sambal
+                        satuan: ml
+                        level_prioritas: 3
+                        tingkat_urgensi: PERINGATAN
+                        stok: 200
+                        stok_minimum: 500
+                        prediksi_tersedia: false
+                        jumlah_prediksi: null
+                        proyeksi_sisa: null
+                        status_saat_ini: DI_BAWAH_MINIMUM
+                        status_proyeksi: TIDAK_TERSEDIA
+                        rekomendasi_belanja: null
+                        masalah: Stok Saus Sambal di bawah minimum dan data prediksi tidak tersedia.
+                        tindakan: Periksa stok fisik dan kebutuhan pengadaan.
+                      - nama: Bawang Bombay
+                        satuan: gram
+                        level_prioritas: 4
+                        tingkat_urgensi: PERINGATAN
+                        stok: 2000
+                        stok_minimum: 1000
+                        prediksi_tersedia: true
+                        jumlah_prediksi: 1500
+                        proyeksi_sisa: 500
+                        status_saat_ini: AMAN
+                        status_proyeksi: DI_BAWAH_MINIMUM
+                        rekomendasi_belanja: 1500
+                        masalah: Proyeksi stok Bawang Bombay akan berada di bawah batas minimum.
+                        tindakan: Segera lakukan pengadaan untuk menjaga ketersediaan stok.
+                      catatan: Analisis terbatas karena data prediksi tidak tersedia untuk beberapa item.
+                      validation_passed: true
+                      source: GENERATIVE_AI
+                      fallback_used: false
+                      fallback_reason: null
+                fallback503:
+                  summary: Ilustrasi fallback provider 503
+                  value:
+                    data:
+                      tanggal_stok: '2026-12-09'
+                      tanggal_prediksi: '2026-12-10'
+                      is_simulated: true
+                      model: null
+                      insight_version: 3.0.0
+                      ringkasan:
+                        total_bahan: 6
+                        perlu_perhatian: 3
+                        proyeksi_aman: 2
+                        tanpa_prediksi: 2
+                      prioritas:
+                      - nama: Tomat
+                        satuan: gram
+                        level_prioritas: 2
+                        tingkat_urgensi: KRITIS
+                        stok: 500
+                        stok_minimum: 1000
+                        prediksi_tersedia: true
+                        jumlah_prediksi: 800
+                        proyeksi_sisa: -300
+                        status_saat_ini: DI_BAWAH_MINIMUM
+                        status_proyeksi: HABIS_ATAU_KURANG
+                        rekomendasi_belanja: 2300
+                        masalah: Stok saat ini di bawah minimum; Proyeksi stok habis atau kurang.
+                        tindakan: Ikuti rekomendasi pembelian sistem.
+                      - nama: Saus Sambal
+                        satuan: ml
+                        level_prioritas: 3
+                        tingkat_urgensi: PERINGATAN
+                        stok: 200
+                        stok_minimum: 500
+                        prediksi_tersedia: false
+                        jumlah_prediksi: null
+                        proyeksi_sisa: null
+                        status_saat_ini: DI_BAWAH_MINIMUM
+                        status_proyeksi: TIDAK_TERSEDIA
+                        rekomendasi_belanja: null
+                        masalah: Stok saat ini di bawah minimum; Prediksi belum tersedia.
+                        tindakan: Periksa stok fisik dan kebutuhan pengadaan.
+                      - nama: Bawang Bombay
+                        satuan: gram
+                        level_prioritas: 4
+                        tingkat_urgensi: PERINGATAN
+                        stok: 2000
+                        stok_minimum: 1000
+                        prediksi_tersedia: true
+                        jumlah_prediksi: 1500
+                        proyeksi_sisa: 500
+                        status_saat_ini: AMAN
+                        status_proyeksi: DI_BAWAH_MINIMUM
+                        rekomendasi_belanja: 1500
+                        masalah: Proyeksi stok di bawah minimum.
+                        tindakan: Ikuti rekomendasi pembelian sistem.
+                      catatan: Analisis menggunakan aturan persediaan sistem. Prediksi belum tersedia untuk 2 bahan.
+                      validation_passed: true
+                      source: RULE_BASED
+                      fallback_used: true
+                      fallback_reason: AI_SERVICE_ERROR
+        '400':
+          description: Data yang dikirim belum valid. (pesan contoh)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  kode: VALIDASI
+                  pesan: Data yang dikirim belum valid.
+        '401':
+          description: Kode akses tidak valid. (pesan contoh)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  kode: TIDAK_BERHAK
+                  pesan: Kode akses tidak valid.
+        '422':
+          description: Snapshot stok tidak valid. (pesan contoh)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  kode: ATURAN_DATA
+                  pesan: Snapshot stok tidak valid.
+        '500':
+          description: Terjadi kesalahan server. (pesan contoh)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  kode: SERVER
+                  pesan: Terjadi kesalahan server.
+components:
+  securitySchemes:
+    KodeAkses:
+      type: apiKey
+      in: header
+      name: x-kode-akses
+  schemas:
+    InsightRequest:
+      type: object
+      required:
+      - tanggal
+      properties:
+        tanggal:
+          type: string
+          format: date
+          description: Wajib H+1 Asia/Jakarta saat query. Contoh hanya ilustrasi.
+    Ringkasan:
+      type: object
+      required:
+      - total_bahan
+      - perlu_perhatian
+      - proyeksi_aman
+      - tanpa_prediksi
+      properties:
+        total_bahan:
+          type: integer
+          minimum: 0
+        perlu_perhatian:
+          type: integer
+          minimum: 0
+        proyeksi_aman:
+          type: integer
+          minimum: 0
+        tanpa_prediksi:
+          type: integer
+          minimum: 0
+    Prioritas:
+      type: object
+      required:
+      - nama
+      - satuan
+      - stok
+      - stok_minimum
+      - prediksi_tersedia
+      - jumlah_prediksi
+      - proyeksi_sisa
+      - rekomendasi_belanja
+      - status_saat_ini
+      - status_proyeksi
+      - level_prioritas
+      - tingkat_urgensi
+      - masalah
+      - tindakan
+      properties:
+        nama:
+          type: string
+        satuan:
+          type: string
+        stok:
+          type: number
+        stok_minimum:
+          type: number
+          minimum: 0
+        prediksi_tersedia:
+          type: boolean
+        jumlah_prediksi:
+          type: number
+          minimum: 0
+          nullable: true
+        proyeksi_sisa:
+          type: number
+          nullable: true
+        rekomendasi_belanja:
+          type: number
+          minimum: 0
+          nullable: true
+        status_saat_ini:
+          type: string
+          enum:
+          - AMAN
+          - DI_BAWAH_MINIMUM
+          - HABIS_ATAU_KURANG
+          - TIDAK_TERSEDIA
+        status_proyeksi:
+          type: string
+          enum:
+          - AMAN
+          - DI_BAWAH_MINIMUM
+          - HABIS_ATAU_KURANG
+          - TIDAK_TERSEDIA
+        level_prioritas:
+          type: integer
+          minimum: 1
+          maximum: 4
+        tingkat_urgensi:
+          type: string
+          enum:
+          - KRITIS
+          - PERINGATAN
+        masalah:
+          type: string
+        tindakan:
+          type: string
+    Insight:
+      type: object
+      required:
+      - tanggal_stok
+      - tanggal_prediksi
+      - is_simulated
+      - model
+      - insight_version
+      - ringkasan
+      - prioritas
+      - catatan
+      - validation_passed
+      - source
+      - fallback_used
+      - fallback_reason
+      properties:
+        tanggal_stok:
+          type: string
+          format: date
+        tanggal_prediksi:
+          type: string
+          format: date
+        is_simulated:
+          type: boolean
+        model:
+          type: string
+          nullable: true
+        insight_version:
+          type: string
+          enum:
+          - 3.0.0
+        ringkasan:
+          $ref: '#/components/schemas/Ringkasan'
+        prioritas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Prioritas'
+        catatan:
+          type: string
+        validation_passed:
+          type: boolean
+          enum:
+          - true
+        source:
+          type: string
+          enum:
+          - GENERATIVE_AI
+          - RULE_BASED
+        fallback_used:
+          type: boolean
+        fallback_reason:
+          type: string
+          nullable: true
+          enum:
+          - GENAI_DISABLED
+          - MISSING_API_KEY
+          - EMPTY_AI_RESPONSE
+          - INVALID_AI_RESPONSE
+          - AI_TIMEOUT
+          - AI_RATE_LIMIT
+          - AI_AUTH_ERROR
+          - AI_CONNECTION_ERROR
+          - AI_SERVICE_ERROR
+          - null
+    InsightResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/Insight'
+    ErrorResponse:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - kode
+          - pesan
+          properties:
+            kode:
+              type: string
+            pesan:
+              type: string
+            detail:
+              description: Opsional; mengikuti errorHandler FS, contoh array pesan validasi.

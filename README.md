@@ -14,8 +14,8 @@ Ale's Place Cipoho merupakan restoran yang melakukan pemeriksaan dan pencatatan 
 | Horizon | H+1 (satu hari ke depan) |
 | Cakupan | 17 bahan: 11 sayuran dan 6 bumbu segar |
 | Algoritma kandidat | XGBoost dan LightGBM |
-| Model final | XGBoost — Shallow Trees (v2.1.0) |
-| Status | Model ML dan REST API tersedia; eksperimen GenAI selesai; integrasi website perlu verifikasi |
+| Model deployment (dilaporkan) | XGBoost — Shallow Trees (v2.1.0) |
+| Status | Model ML dan REST API tersedia; paket integrasi GenAI tersedia; integrasi website perlu verifikasi |
 
 Fitur tambahan **AI Inventory Insight** menggunakan Gemini untuk menjelaskan kondisi seluruh persediaan, dengan angka prediksi dan rekomendasi pembelian berasal dari backend, bukan dari LLM.
 
@@ -142,12 +142,14 @@ Panduan mapping UUID, histori, autentikasi dan integrasi: [README_FULLSTACK.md](
 
 ## 7. Cara Menjalankan
 
+**Catatan reproduksibilitas dan freeze ML:** Notebook eksperimen masih menyebut LightGBM 17 sebagai model pilihan, sedangkan CSV evaluasi dan dokumentasi deployment mencatat XGBoost 17. Metrik XGBoost di atas berasal dari CSV, bukan hasil reproduksi notebook atau verifikasi bobot online. Notebook, bundle, API dan deployment dipertahankan tanpa perubahan untuk menjaga integrasi FS. Jangan menjalankan ulang training untuk mengganti artefak produksi.
+
 1. Buka [notebook](Machine_Learning/Daily_Ingredient_Usage_Forecasting_17_Bahan.ipynb) di Google Colab.
 2. Unggah empat CSV dataset ke `/content` (tanpa ekstraksi ZIP di notebook).
 3. Gunakan runtime CPU, lalu pilih **Runtime → Run all**.
 4. Unduh hasil dari folder `model_artifacts_daily_17_simple/`.
 
-Struktur file dokumentasi dan output yang dihasilkan:
+Struktur repository (cache Python tidak disertakan):
 
 ```text
 ProjectCapstone-AIEngineer/
@@ -173,6 +175,15 @@ ProjectCapstone-AIEngineer/
     ├── GenAI_Inventory_Insight.ipynb
     ├── README_GENAI_FULLSTACK.md
     ├── inventoryInsight.js
+    ├── inventoryInsight.test.js
+    ├── inventoryInsightAdapter.js
+    ├── inventoryInsightAdapter.test.js
+    ├── API_CONTRACT.md
+    ├── openapi.yaml
+    ├── Endpoint/
+    │   ├── inventoryInsight.js
+    │   ├── inventoryInsight.test.js
+    │   └── INTEGRASI_ENDPOINT.md
     ├── sample_request.json
     └── sample_response.json
 ```
@@ -207,7 +218,7 @@ Model proprietary Google Gemini `gemini-3.1-flash-lite` digunakan melalui Gemini
 - [Google AI Studio](https://aistudio.google.com/) dan [Gemini API documentation](https://ai.google.dev/gemini-api/docs).
 - [Notebook eksperimen](Generative_AI/GenAI_Inventory_Insight.ipynb).
 - [Panduan integrasi Full-Stack](Generative_AI/README_GENAI_FULLSTACK.md).
-- [Kode referensi JavaScript](Generative_AI/inventoryInsight.js), system prompt V3 (tertanam dalam kode JavaScript dan panduan integrasi), [sample request](Generative_AI/sample_request.json), [sample response](Generative_AI/sample_response.json).
+- [Kode referensi JavaScript](Generative_AI/inventoryInsight.js), structured prompt dengan few-shot examples (tertanam dalam kode JavaScript dan panduan integrasi), [sample request](Generative_AI/sample_request.json), [sample response](Generative_AI/sample_response.json).
 
 ### Alur dan batasan
 
@@ -217,17 +228,36 @@ Backend menyiapkan snapshot seluruh bahan, stok saat ini, minimum, satuan, keter
 
 | Pengujian | Lulus / total |
 |---|---:|
-| Inventory scenarios | 5/5 |
+| Inventory scenarios | 4/5 |
 | Invalid response | 6/6 |
 | Large inventory | 1/1 |
 | Fallback mechanism | 2/2 |
-| Total | 14/14 |
+| Total | 13/14 (92,86%) |
 
-Output notebook Colab mencatat rata-rata 0,82 detik pada lima skenario enam bahan. Pengujian 262 bahan sintetis (17 dengan prediksi, 245 tanpa prediksi) menghasilkan 31/31 prioritas dalam 22,67 detik. Hasil 100% adalah pass rate fungsional, bukan akurasi model atau jaminan bebas hallucination. Fallback diuji dengan simulasi kegagalan. Integrasi JavaScript dengan API asli dan website belum diverifikasi.
+Skenario All Safe terkendala HTTP 503 UNAVAILABLE. Pengujian 262 bahan sintetis (17 dengan prediksi, 245 tanpa prediksi) menghasilkan 31/31 prioritas. Pass rate fungsional bukan akurasi model atau jaminan bebas hallucination.
+
+| Pengujian JavaScript offline (hasil sebelumnya) | Lulus / total |
+|---|---:|
+| Service GenAI | 15/15 |
+| Adapter Full-Stack | 6/6 |
+| Endpoint handler | 7/7 |
+| Total | 28/28 |
+
+Pengujian menggunakan mock Router, Joi, query dan Gemini serta helper HTTP dan fungsi belanja FS. Bukan pengujian HTTP end-to-end; tidak dijalankan ulang pada pembaruan ini.
+
+### Integrasi Full-Stack
+
+Endpoint usulan: `POST /api/v1/prediksi/inventory-insight`, body `{"tanggal":"2026-12-10"}` (contoh H+1 jika tanggal stok 2026-12-09, Asia/Jakarta). Header `x-kode-akses` mengikuti konfigurasi FS. Response sukses menggunakan envelope `{"data": ...}`. Adapter membaca bahan aktif dan prediksi tersimpan (DS atau ML), menggunakan fungsi rekomendasi belanja asli FS. Tidak ada perubahan endpoint ML. Fallback untuk kegagalan provider dengan snapshot valid tetap HTTP 200. Error aplikasi mengikuti kontrak FS.
+
+- [API Contract](Generative_AI/API_CONTRACT.md) dan [OpenAPI](Generative_AI/openapi.yaml).
+- [Adapter](Generative_AI/inventoryInsightAdapter.js) dan [route referensi](Generative_AI/Endpoint/inventoryInsight.js).
+- [Panduan pemasangan](Generative_AI/README_GENAI_FULLSTACK.md), termasuk penempatan service dan route yang memiliki nama file sama.
+
+Kode referensi tersedia, tetapi belum dipasang atau diuji pada website produksi. Kontrak masih perlu persetujuan FS. Cache, rate limit dan deduplikasi masih usulan.
 
 ### Konfigurasi dan privasi
 
-Konfigurasi backend `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GENAI_ENABLED=false` diserahkan langsung ke tim Full-Stack sebagai template terpisah; `.env.example` tidak disimpan di repository ini. API key asli hanya di environment backend, tidak di GitHub. Aktifkan setelah izin perusahaan, konfigurasi dan kuota dikonfirmasi. Jangan kirim histori transaksi, resep, harga, data pelanggan atau supplier. Free tier merupakan target Rp0, bukan jaminan. Gunakan tombol on-demand, cache dan timeout sesuai panduan integrasi.
+Konfigurasi backend `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GENAI_ENABLED=false` diserahkan langsung ke tim Full-Stack sebagai template terpisah; `.env.example` tidak disimpan di repository ini. API key asli hanya di environment backend, tidak di GitHub. Aktifkan setelah izin perusahaan, konfigurasi dan kuota dikonfirmasi. Jangan kirim histori transaksi, resep, harga, data pelanggan atau supplier. Free tier merupakan target Rp0, bukan jaminan. Gunakan pemanggilan on-demand dan timeout sesuai panduan integrasi; cache dan rate limit perlu diimplementasikan FS.
 
 ## 10. Keterbatasan dan Status Proyek
 
@@ -241,10 +271,10 @@ Konfigurasi backend `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GEN
 | 2. Pengembangan model ML | Selesai |
 | 3. Preprocessing | Selesai |
 | 4. Dokumentasi sumber data dan library | Tercantum untuk ML, API dan GenAI |
-| 5. Generative AI | Eksperimen selesai; handover dan integrasi website menunggu |
+| 5. Generative AI | Paket referensi dan pengujian offline tersedia; handover dan integrasi website menunggu |
 | 6. Perbandingan dan pemilihan model | Selesai |
 | 7. REST API bersama Full-Stack | API ML online dilaporkan teruji; end-to-end belum diverifikasi |
 
-Side Quest modeling yang dikerjakan: hyperparameter tuning dan evaluasi data uji. Class balancing tidak diterapkan karena tugas ini merupakan regresi.
+Side Quest yang dikerjakan: hyperparameter tuning, evaluasi data uji, error handling dan fallback GenAI, few-shot prompting, kontrak API dan spesifikasi OpenAPI. Verifikasi Swagger UI dan integrasi live masih diperlukan. Class balancing tidak diterapkan karena tugas ini merupakan regresi.
 
 **Catatan verifikasi:** metrik ML diambil dari CSV snapshot repository, bukan pengujian ulang atau pemeriksaan bobot model online. Hasil GenAI diambil dari output notebook final.

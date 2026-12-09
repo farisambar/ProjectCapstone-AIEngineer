@@ -24,8 +24,8 @@
       "status_saat_ini": "DI_BAWAH_MINIMUM",
       "status_proyeksi": "HABIS_ATAU_KURANG",
       "rekomendasi_belanja": 2300,
-      "masalah": "Stok Tomat saat ini sudah di bawah minimum dan diprediksi akan habis.",
-      "tindakan": "Segera lakukan pengadaan untuk memenuhi kebutuhan operasional."
+      "masalah": "Stok Tomat di bawah minimum dan diproyeksikan tidak mencukupi kebutuhan besok.",
+      "tindakan": "Lakukan pengadaan sesuai rekomendasi sistem."
     },
     {
       "nama": "Saus Sambal",
@@ -41,7 +41,7 @@
       "status_proyeksi": "TIDAK_TERSEDIA",
       "rekomendasi_belanja": null,
       "masalah": "Stok Saus Sambal di bawah minimum dan data prediksi tidak tersedia.",
-      "tindakan": "Lakukan pengecekan fisik dan pengadaan segera."
+      "tindakan": "Periksa stok fisik dan kebutuhan pengadaan."
     },
     {
       "nama": "Bawang Bombay",

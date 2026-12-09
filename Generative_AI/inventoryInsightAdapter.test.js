@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadInventoryInsightSnapshot} from './inventoryInsightAdapter.js';
+const base={tanggal_stok:'2026-12-09',tanggal_prediksi:'2026-12-10',id:'a',nama:'A',satuan:'gram',aktif:true,stok:500,stok_minimum:1000,stok_target:2000,ukuran_kemasan:100, prediksi_tersedia:true,jumlah_prediksi:800};
+const db=rows=>({query:async()=>({rows})});
+const load=rows=>loadInventoryInsightSnapshot(db(rows),'2026-12-10');
+test('uses FS purchase rule and strips UUID',async()=>{const x=(await load([base])).bahan_baku[0];assert.equal(x.rekomendasi_belanja,1500);assert.equal(x.proyeksi_sisa,-300);assert.equal('id' in x,false);});
+test('zero vs absent',async()=>{const x=(await load([{...base,jumlah_prediksi:0},{...base,id:'b',prediksi_tersedia:false,jumlah_prediksi:null}])).bahan_baku;assert.equal(x[0].jumlah_prediksi,0);assert.equal(x[1].jumlah_prediksi,null);assert.equal(x[1].rekomendasi_belanja,null);});
+test('reject other date',async()=>assert.rejects(loadInventoryInsightSnapshot(db([base]),'2026-12-11'),{code:'INVALID_TARGET_DATE'}));
+test('reject null stock',async()=>assert.rejects(load([{...base,stok:null}]),{code:'INVALID_SNAPSHOT'}));
+test('reject duplicate',async()=>assert.rejects(load([base,base]),{code:'INVALID_SNAPSHOT'}));
+test('empty active inventory',async()=>assert.deepEqual((await load([{...base,id:null}])).bahan_baku,[]));

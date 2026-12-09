@@ -1,7 +1,7 @@
 # AI Inventory Insight — Panduan Integrasi Full-Stack
 
 **Tim A26-CS218 | Ale’s Place Cipoho | Asah 2026**  
-Versi insight: `3.0.0` | Status: prototipe teruji di Colab, integrasi website belum diuji.
+Versi insight: `3.0.0` | Status: paket integrasi referensi tersedia; pengujian offline selesai, integrasi live belum diuji.
 
 ## 1. Overview
 
@@ -24,7 +24,7 @@ flowchart TD
     F --> H[Frontend React]
 ```
 
-AI Engineer menyediakan notebook, kontrak data, prompt, aturan validasi dan referensi implementasi. Full-Stack mengadaptasi kode, mengambil data database, mengatur secret, membuat endpoint, cache, UI dan deployment. Tidak diperlukan deployment Python tambahan untuk rancangan integrasi langsung ini.
+AI Engineer menyediakan notebook, kontrak data, prompt, aturan validasi dan referensi implementasi. AI Engineer juga menyediakan adapter dan route referensi sesuai struktur FS. Full-Stack memasang paket, mengatur secret, menguji integrasi, serta mengimplementasikan cache, UI dan deployment. Tidak diperlukan deployment Python tambahan untuk rancangan integrasi langsung ini.
 
 ## 3. Teknologi
 
@@ -147,16 +147,15 @@ Contoh sintetis dari Cell 9:
 
 ### 5.1 Mapping database website
 
-Snapshot `projek-asah-main (1).zip`, `backend/src/routes/prediksi.js`, menyediakan `GET /api/v1/prediksi/ringkasan?tanggal=YYYY-MM-DD` dengan `data.items` dan `data.rekomendasi_belanja` terpisah. Gunakan service/query internal yang sama, bukan panggilan HTTP publik jika tidak diperlukan.
+Acuan: `projek-asah-main (3).zip`. Adapter `inventoryInsightAdapter.js` membaca saldo terkini dari `stok_movement`, bahan aktif dari `bahan`, dan baris `prediksi_pemakaian` untuk H+1 Asia/Jakarta dalam satu query read-only.
 
-- Join internal berdasarkan `bahan_id` UUID; jangan mengirim UUID ke Gemini. Ambil nama, satuan, stok dan minimum dari `items`.
-- Verifikasi keberadaan baris prediksi untuk tanggal dan model yang disepakati pada `prediksi_pemakaian`. Snapshot ringkasan memakai `jumlah_prediksi > 0` untuk menghitung cakupan; ini tidak membedakan nol valid dari prediksi hilang. Jangan menggunakan kondisi tersebut sebagai flag.
-- Untuk prediksi yang tersedia, gunakan nilai aktual termasuk nol, dan proyeksi dari backend. Untuk prediksi tidak tersedia, isi `jumlah_prediksi`, `proyeksi_sisa`, `rekomendasi_belanja` dengan null sesuai kontrak notebook. Rekomendasi berbasis stok saja yang sudah ada di website tetap dapat ditampilkan terpisah.
-- Join rekomendasi berdasarkan UUID; gunakan `jumlah_beli`, bukan `jumlah_kemasan`, karena kontrak memakai satuan dasar. Isi nol hanya bila backend telah menghitung rekomendasi dan memastikan tidak perlu beli; jika belum diketahui gunakan null.
-- Pastikan satuan konsisten dan prediksi tidak berasal dari tanggal/model lain. Jangan menganggap semua bahan mempunyai prediksi XGBoost. Jangan mengubah logika belanja yang ada.
-- Validasi tanggal, array, tipe, angka finite, minimum nonnegatif, prediksi dan pembelian nonnegatif bila tersedia, konsistensi null dan satuan. Jangan mengubah null menjadi nol melalui `Number(null)`. Tolak data tidak valid sebelum memanggil AI; stok negatif dapat menandakan kekurangan.
+- UUID hanya dipakai internal. Keberadaan baris prediksi menentukan `prediksi_tersedia`, bukan nilai positif.
+- Prediksi tersimpan dapat berasal dari DS atau ML. Tidak ada jaminan seluruhnya XGBoost.
+- Prediksi nol tetap nol; jika tidak tersedia, jumlah prediksi, proyeksi dan rekomendasi insight bernilai null.
+- Proyeksi dibulatkan tiga desimal; pembelian menggunakan `rekomendasiBelanja()` asli FS dan `jumlah_beli` dalam satuan dasar. Rekomendasi stok saja pada fitur lama tidak berubah.
+- Adapter menolak tanggal selain H+1, duplikasi dan snapshot invalid. Tidak mendukung snapshot historis.
 
-Mapping ini perlu diverifikasi pada versi backend terbaru oleh Full-Stack.
+Query database asli belum diuji. Kebijakan H+1 dan penggunaan prediksi tersimpan perlu konfirmasi FS.
 
 ## 6. Status dan prioritas deterministik
 
@@ -181,7 +180,7 @@ Terapkan ke stok saat ini dan proyeksi bila prediksi tersedia; jika tidak, statu
 
 Hanya bahan `perlu_perhatian` masuk daftar prioritas. Urutkan level menaik. Kebijakan prioritas berasal dari notebook, perlu konfirmasi tim/UMKM.
 
-## 7. System Prompt final V3
+## 7. Structured System Prompt dengan Few-Shot
 
 Gunakan prompt berikut tanpa mengubah makna. Setiap item dikirim dengan `id_item` sementara (1..N), `status_saat_ini`, `status_proyeksi`, dan `perlu_perhatian` setelah enrichment. ID dipetakan kembali hanya pada snapshot yang sama.
 
@@ -224,6 +223,125 @@ pelanggan, supplier, harga, atau data keuangan.
 
 OUTPUT:
 Gunakan struktur JSON sesuai skema yang diberikan.
+
+CONTOH FEW-SHOT (data sintetis, bukan data aktual):
+[
+  {
+    "input": {
+      "bahan_baku": [
+        {
+          "id_item": 1,
+          "nama": "Bahan Contoh A",
+          "satuan": "gram",
+          "stok": 1000,
+          "stok_minimum": 200,
+          "prediksi_tersedia": true,
+          "jumlah_prediksi": 1200,
+          "proyeksi_sisa": -200,
+          "rekomendasi_belanja": 400,
+          "status_saat_ini": "AMAN",
+          "status_proyeksi": "HABIS_ATAU_KURANG",
+          "perlu_perhatian": true
+        }
+      ]
+    },
+    "output": {
+      "prioritas": [
+        {
+          "id_item": 1,
+          "masalah": "Stok diproyeksikan tidak mencukupi kebutuhan besok.",
+          "tindakan": "Lakukan pengadaan sesuai rekomendasi sistem."
+        }
+      ],
+      "catatan": "Analisis berdasarkan prediksi yang tersedia."
+    }
+  },
+  {
+    "input": {
+      "bahan_baku": [
+        {
+          "id_item": 1,
+          "nama": "Bahan Contoh B",
+          "satuan": "gram",
+          "stok": 100,
+          "stok_minimum": 300,
+          "prediksi_tersedia": false,
+          "jumlah_prediksi": null,
+          "proyeksi_sisa": null,
+          "rekomendasi_belanja": null,
+          "status_saat_ini": "DI_BAWAH_MINIMUM",
+          "status_proyeksi": "TIDAK_TERSEDIA",
+          "perlu_perhatian": true
+        }
+      ]
+    },
+    "output": {
+      "prioritas": [
+        {
+          "id_item": 1,
+          "masalah": "Stok saat ini di bawah minimum dan prediksi belum tersedia.",
+          "tindakan": "Periksa stok fisik dan kebutuhan pengadaan."
+        }
+      ],
+      "catatan": "Kebutuhan besok belum dapat dianalisis."
+    }
+  },
+  {
+    "input": {
+      "bahan_baku": [
+        {
+          "id_item": 1,
+          "nama": "Bahan Contoh C",
+          "satuan": "gram",
+          "stok": 500,
+          "stok_minimum": 100,
+          "prediksi_tersedia": true,
+          "jumlah_prediksi": 0,
+          "proyeksi_sisa": 500,
+          "rekomendasi_belanja": 0,
+          "status_saat_ini": "AMAN",
+          "status_proyeksi": "AMAN",
+          "perlu_perhatian": false
+        }
+      ]
+    },
+    "output": {
+      "prioritas": [],
+      "catatan": "Tidak ada bahan yang memerlukan perhatian."
+    }
+  },
+  {
+    "input": {
+      "bahan_baku": [
+        {
+          "id_item": 1,
+          "nama": "Bahan Contoh D",
+          "satuan": "gram",
+          "stok": 900,
+          "stok_minimum": 300,
+          "prediksi_tersedia": true,
+          "jumlah_prediksi": 700,
+          "proyeksi_sisa": 200,
+          "rekomendasi_belanja": 100,
+          "status_saat_ini": "AMAN",
+          "status_proyeksi": "DI_BAWAH_MINIMUM",
+          "perlu_perhatian": true
+        }
+      ]
+    },
+    "output": {
+      "prioritas": [
+        {
+          "id_item": 1,
+          "masalah": "Proyeksi stok besok berada di bawah minimum.",
+          "tindakan": "Lakukan pengadaan sesuai rekomendasi sistem."
+        }
+      ],
+      "catatan": "Analisis berdasarkan prediksi yang tersedia."
+    }
+  }
+]
+Gunakan contoh hanya sebagai panduan gaya dan format. Jangan menyalin ID, angka, atau kesimpulan contoh ke data aktual.
 ```
 
 ## 8. Pemanggilan Gemini dari backend
@@ -237,7 +355,7 @@ const response = await ai.models.generateContent({
   model: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
   contents: JSON.stringify(payload), // payload sudah divalidasi dan diperkaya
   config: {
-    systemInstruction: SYSTEM_PROMPT_V3,
+    systemInstruction: STRUCTURED_SYSTEM_PROMPT,
     temperature: 0.2,
     responseMimeType: 'application/json',
     responseSchema: RESPONSE_SCHEMA,
@@ -247,7 +365,7 @@ if (!response.text) throw new Error('EMPTY_AI_RESPONSE');
 const insight = JSON.parse(response.text);
 ```
 
-`SYSTEM_PROMPT_V3`, `RESPONSE_SCHEMA`, dan `payload` harus disediakan oleh service. Skema respons model (adaptasi dari Pydantic Cell 26):
+`STRUCTURED_SYSTEM_PROMPT`, `RESPONSE_SCHEMA`, dan `payload` harus disediakan oleh service. Skema respons model (adaptasi dari Pydantic Cell 26):
 
 ```json
 {
@@ -303,7 +421,7 @@ Jika gagal, gunakan fallback. Validasi ini bersifat struktural, bukan jaminan ke
 
 ## 10. Output Data Contract
 
-Ringkasan dihitung backend: `total_bahan`, `perlu_perhatian`, `proyeksi_aman` (hanya status proyeksi AMAN), `tanpa_prediksi`. Gabungkan teks AI dengan data sumber dan urutkan berdasarkan level. Berikut output Cell 36 dengan metadata pipeline Cell 57 ditambahkan sebagai contoh jalur sukses (data sintetis):
+Ringkasan dihitung backend: `total_bahan`, `perlu_perhatian`, `proyeksi_aman` (hanya status proyeksi AMAN), `tanpa_prediksi`. Gabungkan teks AI dengan data sumber dan urutkan berdasarkan level. Berikut contoh ilustratif jalur sukses (data sintetis, narasi disesuaikan secara manual):
 
 ```json
 {
@@ -332,8 +450,8 @@ Ringkasan dihitung backend: `total_bahan`, `perlu_perhatian`, `proyeksi_aman` (h
       "status_saat_ini": "DI_BAWAH_MINIMUM",
       "status_proyeksi": "HABIS_ATAU_KURANG",
       "rekomendasi_belanja": 2300,
-      "masalah": "Stok Tomat saat ini sudah di bawah minimum dan diprediksi akan habis.",
-      "tindakan": "Segera lakukan pengadaan untuk memenuhi kebutuhan operasional."
+      "masalah": "Stok Tomat di bawah minimum dan diproyeksikan tidak mencukupi kebutuhan besok.",
+      "tindakan": "Lakukan pengadaan sesuai rekomendasi sistem."
     },
     {
       "nama": "Saus Sambal",
@@ -349,7 +467,7 @@ Ringkasan dihitung backend: `total_bahan`, `perlu_perhatian`, `proyeksi_aman` (h
       "status_proyeksi": "TIDAK_TERSEDIA",
       "rekomendasi_belanja": null,
       "masalah": "Stok Saus Sambal di bawah minimum dan data prediksi tidak tersedia.",
-      "tindakan": "Lakukan pengecekan fisik dan pengadaan segera."
+      "tindakan": "Periksa stok fisik dan kebutuhan pengadaan."
     },
     {
       "nama": "Bawang Bombay",
@@ -386,12 +504,16 @@ Fallback tidak memperbaiki input database yang rusak. Input invalid harus ditang
 
 ## 12. Endpoint, cache dan kuota (usulan integrasi)
 
-Sepakati kontrak bersama Full-Stack sebelum implementasi. Contoh `POST /api/v1/ai/inventory-insight` dengan body `{"tanggal_prediksi":"2026-12-10"}`; backend menentukan snapshot stok, otorisasi, dan semua data. Response `200 {"data": <output bagian 10>}` termasuk fallback. Gunakan 400 untuk tanggal/request invalid, 401/403 untuk akses tidak sah, 422 untuk snapshot tidak valid, 429 untuk rate limit aplikasi, 503 jika data/backend tidak tersedia. Sesuaikan envelope error dengan standar proyek. Tidak ada endpoint GenAI yang sudah deployed dalam panduan ini.
+Route referensi tersedia dalam folder `Endpoint`, belum dipasang atau deployed. Kontrak usulan: `POST /api/v1/prediksi/inventory-insight`, body `{"tanggal":"2026-12-10"}` (contoh bila stok tanggal 9 Desember). Header `x-kode-akses` mengikuti middleware FS; bila `KODE_AKSES` kosong, middleware melewati pemeriksaan. Pastikan konfigurasi akses sebelum produksi.
+
+Respons 200 berbentuk `{"data": ...}` termasuk fallback. Error menggunakan `error.kode`, `error.pesan`, dan `error.detail` opsional: 400 VALIDASI, 401 TIDAK_BERHAK, 422 ATURAN_DATA, 500 SERVER. Provider 429/503 ditangani fallback 200 bila snapshot valid. Rate limit aplikasi dan HTTP 503 backend khusus belum diimplementasikan.
+
+Lihat [API Contract](./API_CONTRACT.md) dan [OpenAPI](./openapi.yaml). `sample_request.json` adalah input internal sintetis, bukan body HTTP. Cache, cooldown dan pembatasan permintaan berikut merupakan usulan, belum tersedia pada route referensi.
 
 - Panggil AI hanya melalui tombol pengguna berwenang, bukan setiap refresh.
 - Cache berdasarkan identitas tenant, tanggal, hash snapshot terkanonisasi, model dan versi insight. Invalidasi saat stok, prediksi, rekomendasi atau versi berubah. Batasi TTL sesuai kebutuhan operasional; jangan gunakan hasil lintas tenant.
 - Deduplicate request bersamaan dan batasi concurrency/rate. Jangan retry tanpa batas, terutama pada 429. Cache fallback secara singkat atau tandai agar bisa dicoba lagi dengan cooldown.
-- Uji timeout awal 45 detik (usulan, sesuaikan batas hosting/proxy). Terapkan pembatalan request upstream jika didukung SDK; timeout UI saja tidak menghentikan konsumsi kuota. Large test tercatat 22,67 detik, bukan SLA.
+- Uji timeout awal 45 detik (usulan, sesuaikan batas hosting/proxy). Terapkan pembatalan request upstream jika didukung SDK; timeout UI saja tidak menghentikan konsumsi kuota. Waktu respons pengujian bukan SLA.
 - Catat latency, source, kategori error, cache hit dan jumlah request tanpa payload sensitif. Pantau kuota akun; jangan mengaktifkan billing otomatis.
 
 ## 13. Frontend
@@ -404,17 +526,28 @@ Kirim hanya field kontrak dan status turunan. Jangan kirim transaksi, histori pe
 
 ## 15. Hasil pengujian
 
-Sumber: output tersimpan `GenAI_Inventory_Insight.ipynb` (file eksekusi Colab 9 Desember 2026), Cell 46, 53, 61.
+Sumber: output tersimpan `GenAI_Inventory_Insight.ipynb` (file eksekusi Colab 9 Desember 2026), section 6.4, 6.7, 6.11 dan cell diagnostik All Safe.
 
 | Kategori | Lulus/total |
 |---|---:|
-| Inventory Scenarios | 5/5 |
+| Inventory Scenarios | 4/5 |
 | Invalid Response | 6/6 |
 | Large Inventory | 1/1 |
 | Fallback Mechanism | 2/2 |
-| Total | 14/14 (100%) |
+| Total | 13/14 (92,86%) |
 
-Lima skenario: mixed, all safe, all critical, no forecast, zero forecast. Rata-rata 0,82 detik pada lima skenario enam bahan. Large test 262 bahan sintetis, 17 memiliki prediksi, 245 tanpa prediksi, 31/31 prioritas, 22,67 detik. Fallback diuji dengan simulasi kegagalan dan respons invalid, bukan outage nyata. Invalid response menggunakan fixture independen. Pass rate fungsional bukan akurasi model atau jaminan bebas hallucination.
+Lima skenario: mixed, all safe, all critical, no forecast, zero forecast. All Safe gagal karena HTTP 503 UNAVAILABLE pada percobaan ulang diagnostik. Large test 262 bahan sintetis, 17 memiliki prediksi, 245 tanpa prediksi, 31/31 prioritas. Fallback diuji dengan simulasi kegagalan dan respons invalid, bukan outage nyata. Invalid response menggunakan fixture independen. Pass rate fungsional bukan akurasi model atau jaminan bebas hallucination.
+
+Hasil pengujian JavaScript offline yang dilaporkan pada audit sebelumnya (Node.js 22.16.0):
+
+| Komponen | Lulus/total |
+|---|---:|
+| Service GenAI | 15/15 |
+| Adapter FS | 6/6 |
+| Endpoint handler | 7/7 |
+| Total | 28/28 |
+
+Pengujian menggunakan mock Router, Joi, query dan Gemini, dengan helper HTTP serta fungsi belanja FS asli. Bukan pengujian HTTP end-to-end. Tidak ada panggilan Gemini live. Hasil tersebut tidak dijalankan ulang pada tahap finalisasi dokumentasi ini.
 
 ### Checklist penerimaan Full-Stack
 
@@ -427,9 +560,42 @@ Lima skenario: mixed, all safe, all critical, no forecast, zero forecast. Rata-r
 - [ ] Verifikasi izin data dan kuota sebelum pengujian data aktual.
 - [ ] Uji end-to-end staging dan UI bersama AI Engineer.
 
-## 16. Keterbatasan dan referensi
+## 16. Pemasangan paket pada repository Full-Stack
 
-Notebook belum menguji integrasi Node.js, database produksi, cache, timeout nyata atau seluruh kualitas semantik 31 teks large test. Istilah “habis” pada contoh Tomat kurang presisi untuk proyeksi negatif; angka/status backend tetap otoritatif. Cakupan 262 adalah ukuran simulasi, bukan jumlah bahan aktif produksi yang terverifikasi. Tidak ada perubahan pada XGBoost, Modal atau website melalui dokumen ini.
+Gunakan branch integrasi terpisah; jangan langsung deploy produksi. Salin file sesuai tabel, bukan berdasarkan nama saja.
+
+| Sumber di Generative_AI | Tujuan di backend/src |
+|---|---|
+| inventoryInsight.js | services/inventoryInsight.js |
+| inventoryInsight.test.js | services/inventoryInsight.test.js |
+| inventoryInsightAdapter.js | services/inventoryInsightAdapter.js |
+| inventoryInsightAdapter.test.js | services/inventoryInsightAdapter.test.js |
+| Endpoint/inventoryInsight.js | routes/inventoryInsight.js |
+| Endpoint/inventoryInsight.test.js | routes/inventoryInsight.test.js |
+
+Pada `backend/src/routes/prediksi.js`, tambahkan import:
+
+```js
+import { registerInventoryInsight } from './inventoryInsight.js';
+```
+
+Setelah `const r = Router();`, tambahkan:
+
+```js
+registerInventoryInsight(r, { Joi, query });
+```
+
+Joi dan query sudah diimpor pada snapshot FS acuan. Jangan mengganti router lama. Instal SDK dan konfigurasi env sesuai bagian 4. Dari folder backend jalankan:
+
+```bash
+node --test src/services/inventoryInsight.test.js src/services/inventoryInsightAdapter.test.js src/routes/inventoryInsight.test.js
+```
+
+Lanjutkan uji HTTP staging dengan autentikasi asli, PostgreSQL dan data sintetis. Mulai dengan GENAI_ENABLED=false untuk fallback; aktifkan Gemini hanya setelah izin data dan konfigurasi aman. Jangan memasukkan kode akses atau API key dalam dokumentasi atau Git.
+
+## 17. Keterbatasan dan referensi
+
+Notebook belum menguji integrasi Node.js, database produksi, cache, timeout nyata atau seluruh kualitas semantik 31 teks large test. Angka/status backend tetap otoritatif. Cakupan 262 adalah ukuran simulasi, bukan jumlah bahan aktif produksi yang terverifikasi. Tidak ada perubahan pada XGBoost, Modal atau website melalui dokumen ini.
 
 - [Notebook eksperimen](./GenAI_Inventory_Insight.ipynb)
 - [Panduan integrasi ML](../Machine_Learning/README_FULLSTACK.md)
