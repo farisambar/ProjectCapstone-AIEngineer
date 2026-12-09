@@ -1,0 +1,67 @@
+{
+  "tanggal_stok": "2026-12-09",
+  "tanggal_prediksi": "2026-12-10",
+  "is_simulated": true,
+  "bahan_baku": [
+    {
+      "nama": "Bawang Bombay",
+      "satuan": "gram",
+      "stok": 2000,
+      "stok_minimum": 1000,
+      "prediksi_tersedia": true,
+      "jumlah_prediksi": 1500,
+      "proyeksi_sisa": 500,
+      "rekomendasi_belanja": 1500
+    },
+    {
+      "nama": "Tomat",
+      "satuan": "gram",
+      "stok": 500,
+      "stok_minimum": 1000,
+      "prediksi_tersedia": true,
+      "jumlah_prediksi": 800,
+      "proyeksi_sisa": -300,
+      "rekomendasi_belanja": 2300
+    },
+    {
+      "nama": "Wortel",
+      "satuan": "gram",
+      "stok": 3000,
+      "stok_minimum": 1000,
+      "prediksi_tersedia": true,
+      "jumlah_prediksi": 700,
+      "proyeksi_sisa": 2300,
+      "rekomendasi_belanja": 0
+    },
+    {
+      "nama": "Daun Mint",
+      "satuan": "gram",
+      "stok": 500,
+      "stok_minimum": 100,
+      "prediksi_tersedia": true,
+      "jumlah_prediksi": 0,
+      "proyeksi_sisa": 500,
+      "rekomendasi_belanja": 0
+    },
+    {
+      "nama": "Saus Sambal",
+      "satuan": "ml",
+      "stok": 200,
+      "stok_minimum": 500,
+      "prediksi_tersedia": false,
+      "jumlah_prediksi": null,
+      "proyeksi_sisa": null,
+      "rekomendasi_belanja": null
+    },
+    {
+      "nama": "Paper Box",
+      "satuan": "pcs",
+      "stok": 100,
+      "stok_minimum": 30,
+      "prediksi_tersedia": false,
+      "jumlah_prediksi": null,
+      "proyeksi_sisa": null,
+      "rekomendasi_belanja": null
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "tanggal_stok": "2026-12-09",
+  "tanggal_prediksi": "2026-12-10",
+  "is_simulated": true,
+  "model": "gemini-3.1-flash-lite",
+  "insight_version": "3.0.0",
+  "ringkasan": {
+    "total_bahan": 6,
+    "perlu_perhatian": 3,
+    "proyeksi_aman": 2,
+    "tanpa_prediksi": 2
+  },
+  "prioritas": [
+    {
+      "nama": "Tomat",
+      "satuan": "gram",
+      "level_prioritas": 2,
+      "tingkat_urgensi": "KRITIS",
+      "stok": 500,
+      "stok_minimum": 1000,
+      "prediksi_tersedia": true,
+      "jumlah_prediksi": 800,
+      "proyeksi_sisa": -300,
+      "status_saat_ini": "DI_BAWAH_MINIMUM",
+      "status_proyeksi": "HABIS_ATAU_KURANG",
+      "rekomendasi_belanja": 2300,
+      "masalah": "Stok Tomat saat ini sudah di bawah minimum dan diprediksi akan habis.",
+      "tindakan": "Segera lakukan pengadaan untuk memenuhi kebutuhan operasional."
+    },
+    {
+      "nama": "Saus Sambal",
+      "satuan": "ml",
+      "level_prioritas": 3,
+      "tingkat_urgensi": "PERINGATAN",
+      "stok": 200,
+      "stok_minimum": 500,
+      "prediksi_tersedia": false,
+      "jumlah_prediksi": null,
+      "proyeksi_sisa": null,
+      "status_saat_ini": "DI_BAWAH_MINIMUM",
+      "status_proyeksi": "TIDAK_TERSEDIA",
+      "rekomendasi_belanja": null,
+      "masalah": "Stok Saus Sambal di bawah minimum dan data prediksi tidak tersedia.",
+      "tindakan": "Lakukan pengecekan fisik dan pengadaan segera."
+    },
+    {
+      "nama": "Bawang Bombay",
+      "satuan": "gram",
+      "level_prioritas": 4,
+      "tingkat_urgensi": "PERINGATAN",
+      "stok": 2000,
+      "stok_minimum": 1000,
+      "prediksi_tersedia": true,
+      "jumlah_prediksi": 1500,
+      "proyeksi_sisa": 500,
+      "status_saat_ini": "AMAN",
+      "status_proyeksi": "DI_BAWAH_MINIMUM",
+      "rekomendasi_belanja": 1500,
+      "masalah": "Proyeksi stok Bawang Bombay akan berada di bawah batas minimum.",
+      "tindakan": "Segera lakukan pengadaan untuk menjaga ketersediaan stok."
+    }
+  ],
+  "catatan": "Analisis terbatas karena data prediksi tidak tersedia untuk beberapa item.",
+  "validation_passed": true,
+  "source": "GENERATIVE_AI",
+  "fallback_used": false,
+  "fallback_reason": null
+}
