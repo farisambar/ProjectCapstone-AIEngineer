@@ -1,13 +1,17 @@
 # AI Inventory Insight — Panduan Integrasi Full-Stack
 
 **Tim A26-CS218 | Ale’s Place Cipoho | Asah 2026**  
-Versi insight: `3.0.0` | Status: paket integrasi referensi tersedia; pengujian offline selesai, integrasi live belum diuji.
+AI Inventory Insight terintegrasi pada halaman Prediksi pemakaian di Stok Dapur.
+
+1. Buka [Stok Dapur](https://stok.alesplacecipoho.web.id) → **Prediksi pemakaian**. Pilih tanggal besok (WIB), lalu sesuaikan indikator restoran tutup dan Ramadan.
+2. Klik **Buat prediksi ML**. Backend mengirim histori 28 hari ke XGBoost di Modal dan menyimpan estimasi pemakaian 17 bahan di PostgreSQL. Prediksi ulang memperbarui hasil untuk tanggal dan bahan yang sama.
+3. Pada **Insight stok besok**, klik **Buat insight** atau **Perbarui insight**. Panel menampilkan sumber analisis, ringkasan risiko, dan tindakan untuk bahan yang perlu diperhatikan.
 
 ## 1. Overview
 
 Fitur tambahan Generative AI untuk menjelaskan risiko persediaan dan tindakan operasional secara singkat dalam bahasa Indonesia. Menggunakan API proprietary Google Gemini (`gemini-3.1-flash-lite`). Bukan chatbot, bukan model forecasting, dan tidak menggantikan rekomendasi belanja backend.
 
-Seluruh bahan aktif dianalisis; XGBoost H+1 tetap terbatas pada 17 bahan. Bahan tanpa prediksi dinilai berdasarkan stok saat ini. Tidak perlu mengubah API ML di Modal.
+Panel website hanya menganalisis bahan aktif dalam katalog XGBoost yang mempunyai hasil prediksi tersimpan untuk besok (WIB), hingga 17 bahan.
 
 ## 2. Arsitektur dan tanggung jawab
 
@@ -24,7 +28,7 @@ flowchart TD
     F --> H[Frontend React]
 ```
 
-AI Engineer menyediakan notebook, kontrak data, prompt, aturan validasi dan referensi implementasi. AI Engineer juga menyediakan adapter dan route referensi sesuai struktur FS. Full-Stack memasang paket, mengatur secret, menguji integrasi, serta mengimplementasikan cache, UI dan deployment. Tidak diperlukan deployment Python tambahan untuk rancangan integrasi langsung ini.
+Backend Express mengambil data PostgreSQL, menghitung angka dan status, lalu memvalidasi penjelasan Gemini. React menampilkan ringkasan dan tindakan. Implementasi di repository AI Engineer menyediakan referensi modul dan pengujian.
 
 ## 3. Teknologi
 
@@ -65,7 +69,7 @@ Input internal service berasal dari backend tepercaya, bukan payload stok bebas 
 | `tanggal_stok` | string YYYY-MM-DD | Tanggal snapshot stok |
 | `tanggal_prediksi` | string YYYY-MM-DD | H+1, zona Asia/Jakarta |
 | `is_simulated` | boolean | true hanya untuk data uji |
-| `bahan_baku` | array | Seluruh bahan aktif, satu entri per bahan |
+| `bahan_baku` | array | Satu entri per bahan dengan prediksi XGBoost pada panel website |
 | `nama`, `satuan` | string | Nama dan satuan dasar |
 | `stok`, `stok_minimum` | number | Saldo dan batas minimum |
 | `prediksi_tersedia` | boolean | Prediksi yang valid benar-benar tersedia |
@@ -147,15 +151,15 @@ Contoh sintetis dari Cell 9:
 
 ### 5.1 Mapping database website
 
-Acuan: `projek-asah-main (3).zip`. Adapter `inventoryInsightAdapter.js` membaca saldo terkini dari `stok_movement`, bahan aktif dari `bahan`, dan baris `prediksi_pemakaian` untuk H+1 Asia/Jakarta dalam satu query read-only.
+Adapter `inventoryInsightAdapter.js` membaca saldo dari `stok_movement` dan memfilter `prediksi_pemakaian` berdasarkan H+1, versi model aktif, dan katalog model dari `forecast.js`.
 
 - UUID hanya dipakai internal. Keberadaan baris prediksi menentukan `prediksi_tersedia`, bukan nilai positif.
-- Prediksi tersimpan dapat berasal dari DS atau ML. Tidak ada jaminan seluruhnya XGBoost.
-- Prediksi nol tetap nol; jika tidak tersedia, jumlah prediksi, proyeksi dan rekomendasi insight bernilai null.
+- Cakupan website hanya hasil XGBoost dari versi model yang aktif.
+- Prediksi nol tetap valid. Bahan tanpa hasil XGBoost berada di luar cakupan panel.
 - Proyeksi dibulatkan tiga desimal; pembelian menggunakan `rekomendasiBelanja()` asli FS dan `jumlah_beli` dalam satuan dasar. Rekomendasi stok saja pada fitur lama tidak berubah.
 - Adapter menolak tanggal selain H+1, duplikasi dan snapshot invalid. Tidak mendukung snapshot historis.
 
-Query database asli belum diuji. Kebijakan H+1 dan penggunaan prediksi tersimpan perlu konfirmasi FS.
+Saat hasil XGBoost belum tersedia, panel meminta pengguna membuat prediksi ML. Backend mengembalikan ringkasan kosong tanpa memanggil Gemini.
 
 ## 6. Status dan prioritas deterministik
 
@@ -346,7 +350,7 @@ Gunakan contoh hanya sebagai panduan gaya dan format. Jangan menyalin ID, angka,
 
 ## 8. Pemanggilan Gemini dari backend
 
-Contoh inti SDK JavaScript (rancangan, belum diuji live):
+Contoh inti SDK JavaScript:
 
 ```js
 import { GoogleGenAI } from '@google/genai';
@@ -404,7 +408,7 @@ const insight = JSON.parse(response.text);
 }
 ```
 
-Verifikasi kompatibilitas skema dengan versi SDK JS yang dipasang. Contoh di atas bukan service lengkap. File referensi [inventoryInsight.js](./inventoryInsight.js) sudah tersedia, bersama [sample request](./sample_request.json) dan [sample response](./sample_response.json). Integrasi SDK dengan API asli masih perlu diuji.
+Verifikasi kompatibilitas skema dengan versi SDK JS yang dipasang. Contoh di atas bukan service lengkap. File referensi [inventoryInsight.js](./inventoryInsight.js) sudah tersedia, bersama [sample request](./sample_request.json) dan [sample response](./sample_response.json). Integrasi SDK sudah diuji live menggunakan data sintetis.
 
 ## 9. Response Validation
 
@@ -421,7 +425,7 @@ Jika gagal, gunakan fallback. Validasi ini bersifat struktural, bukan jaminan ke
 
 ## 10. Output Data Contract
 
-Ringkasan dihitung backend: `total_bahan`, `perlu_perhatian`, `proyeksi_aman` (hanya status proyeksi AMAN), `tanpa_prediksi`. Gabungkan teks AI dengan data sumber dan urutkan berdasarkan level. Berikut contoh ilustratif jalur sukses (data sintetis, narasi disesuaikan secara manual):
+Ringkasan dihitung backend: `total_bahan`, `perlu_perhatian`, `proyeksi_aman` (hanya status proyeksi AMAN), `tanpa_prediksi`. Gabungkan teks AI dengan data sumber dan urutkan berdasarkan level. Berikut contoh jalur sukses service internal dengan data sintetis. Skenario tanpa prediksi di contoh ini menguji kontrak service; filter endpoint website mengecualikan bahan tersebut.
 
 ```json
 {
@@ -502,9 +506,9 @@ Sesuai Cell 55–57: bila API gagal, respons kosong/invalid, timeout atau kuota 
 
 Fallback tidak memperbaiki input database yang rusak. Input invalid harus ditangani sebelum pipeline AI. Saat feature flag nonaktif atau izin belum ada, jalankan aturan lokal saja tanpa mengirim data eksternal.
 
-## 12. Endpoint, cache dan kuota (usulan integrasi)
+## 12. Endpoint website dan pengelolaan kuota
 
-Route referensi tersedia dalam folder `Endpoint`, belum dipasang atau deployed. Kontrak usulan: `POST /api/v1/prediksi/inventory-insight`, body `{"tanggal":"2026-12-10"}` (contoh bila stok tanggal 9 Desember). Header `x-kode-akses` mengikuti middleware FS; bila `KODE_AKSES` kosong, middleware melewati pemeriksaan. Pastikan konfigurasi akses sebelum produksi.
+[Route website](https://github.com/VSaleXD/projek-asah/blob/main/backend/src/routes/inventoryInsight.js) menerima `POST /api/v1/prediksi/inventory-insight` dengan body `{"tanggal":"2026-12-20"}`. Ganti tanggal contoh dengan besok menurut WIB. Sertakan `x-kode-akses` bila diperlukan.
 
 Respons 200 berbentuk `{"data": ...}` termasuk fallback. Error menggunakan `error.kode`, `error.pesan`, dan `error.detail` opsional: 400 VALIDASI, 401 TIDAK_BERHAK, 422 ATURAN_DATA, 500 SERVER. Provider 429/503 ditangani fallback 200 bila snapshot valid. Rate limit aplikasi dan HTTP 503 backend khusus belum diimplementasikan.
 
@@ -518,7 +522,7 @@ Lihat [API Contract](./API_CONTRACT.md) dan [OpenAPI](./openapi.yaml). `sample_r
 
 ## 13. Frontend
 
-Tampilkan tombol Generate AI Insight, loading, waktu snapshot, ringkasan, prioritas terurut, angka backend dan teks masalah/tindakan. Bedakan `KRITIS`/`PERINGATAN`, prediksi nol/`Belum tersedia`, dan fallback dengan label “Analisis berdasarkan aturan sistem”. Tampilkan catatan keterbatasan; jangan mengklaim bahan tanpa prediksi aman besok. Jangan blokir dashboard stok bila GenAI gagal. Tampilkan data lama hanya dengan label waktu dan status stale yang jelas.
+[Panel Insight stok besok](https://github.com/VSaleXD/projek-asah/blob/main/src/components/InventoryInsight.jsx) menampilkan sumber analisis, jumlah bahan dengan prediksi, jumlah yang perlu perhatian, serta jumlah yang diproyeksikan aman. Tombol berubah dari **Buat insight** menjadi **Perbarui insight** setelah hasil tersedia. Gunakan **Coba lagi** jika permintaan gagal.
 
 ## 14. Privasi dan keamanan
 
@@ -538,31 +542,18 @@ Sumber: output tersimpan `GenAI_Inventory_Insight.ipynb` (file eksekusi Colab 9 
 
 Lima skenario: mixed, all safe, all critical, no forecast, zero forecast. All Safe gagal karena HTTP 503 UNAVAILABLE pada percobaan ulang diagnostik. Large test 262 bahan sintetis, 17 memiliki prediksi, 245 tanpa prediksi, 31/31 prioritas. Fallback diuji dengan simulasi kegagalan dan respons invalid, bukan outage nyata. Invalid response menggunakan fixture independen. Pass rate fungsional bukan akurasi model atau jaminan bebas hallucination.
 
-Hasil pengujian JavaScript offline yang dilaporkan pada audit sebelumnya (Node.js 22.16.0):
-
-| Komponen | Lulus/total |
+| Pengujian otomatis modul integrasi | Lulus / total |
 |---|---:|
-| Service GenAI | 15/15 |
-| Adapter FS | 6/6 |
-| Endpoint handler | 7/7 |
-| Total | 28/28 |
+| [Service Gemini](inventoryInsight.test.js) | 16/16 |
+| [Adapter data](inventoryInsightAdapter.test.js) | 7/7 |
+| [Endpoint](Endpoint/inventoryInsight.test.js) | 7/7 |
+| **Total** | **30/30 (100%)** |
 
-Pengujian menggunakan mock Router, Joi, query dan Gemini, dengan helper HTTP serta fungsi belanja FS asli. Bukan pengujian HTTP end-to-end. Tidak ada panggilan Gemini live. Hasil tersebut tidak dijalankan ulang pada tahap finalisasi dokumentasi ini.
+Pengujian Node.js menggunakan simulasi panggilan Gemini dan akses database. Hasil ini mengukur perilaku modul, terpisah dari 14 skenario sintetis di Colab dan uji penggunaan website.
 
-### Checklist penerimaan Full-Stack
+## 16. Struktur integrasi dan reproduksi pengujian
 
-- [ ] Konfirmasi mapping UUID, satuan, tanggal, model dan prediksi nol vs tidak tersedia.
-- [ ] Jalankan contoh sintetis: ringkasan 6/3/2/2 dan urutan Tomat, Saus Sambal, Bawang Bombay.
-- [ ] Uji semua skenario notebook pada implementasi JS.
-- [ ] Uji input invalid, timeout, 429, respons rusak, cache hit/invalidation dan akses tidak sah.
-- [ ] Uji fallback tanpa key serta feature flag nonaktif.
-- [ ] Pastikan secret tidak muncul di frontend, Git atau log.
-- [ ] Verifikasi izin data dan kuota sebelum pengujian data aktual.
-- [ ] Uji end-to-end staging dan UI bersama AI Engineer.
-
-## 16. Pemasangan paket pada repository Full-Stack
-
-Gunakan branch integrasi terpisah; jangan langsung deploy produksi. Salin file sesuai tabel, bukan berdasarkan nama saja.
+Modul aplikasi sudah terpasang di repository Full-Stack. Untuk menjalankan pengujian terpisah, gunakan salinan kerja backend dengan dependensi terpasang. Pertahankan modul aplikasi dan salin tiga file uji dari repository AI Engineer sesuai tabel. Salin juga `sample_request.json` ke `backend/src/services/sample_request.json` sebagai data uji.
 
 | Sumber di Generative_AI | Tujuan di backend/src |
 |---|---|
@@ -573,25 +564,25 @@ Gunakan branch integrasi terpisah; jangan langsung deploy produksi. Salin file s
 | Endpoint/inventoryInsight.js | routes/inventoryInsight.js |
 | Endpoint/inventoryInsight.test.js | routes/inventoryInsight.test.js |
 
-Pada `backend/src/routes/prediksi.js`, tambahkan import:
+Registrasi pada `backend/src/routes/prediksi.js` menggunakan impor berikut.
 
 ```js
 import { registerInventoryInsight } from './inventoryInsight.js';
 ```
 
-Setelah `const r = Router();`, tambahkan:
+Router didaftarkan satu kali setelah inisialisasi Express Router.
 
 ```js
 registerInventoryInsight(r, { Joi, query });
 ```
 
-Joi dan query sudah diimpor pada snapshot FS acuan. Jangan mengganti router lama. Instal SDK dan konfigurasi env sesuai bagian 4. Dari folder backend jalankan:
+Jalankan dari folder `backend` pada salinan pengujian.
 
 ```bash
 node --test src/services/inventoryInsight.test.js src/services/inventoryInsightAdapter.test.js src/routes/inventoryInsight.test.js
 ```
 
-Lanjutkan uji HTTP staging dengan autentikasi asli, PostgreSQL dan data sintetis. Mulai dengan GENAI_ENABLED=false untuk fallback; aktifkan Gemini hanya setelah izin data dan konfigurasi aman. Jangan memasukkan kode akses atau API key dalam dokumentasi atau Git.
+Untuk uji manual, buat prediksi besok lalu periksa apakah prioritas dan rekomendasi panel sesuai dengan angka backend. Uji kegagalan provider menggunakan simulasi di lingkungan pengujian. Jangan masukkan kunci API ke Git.
 
 ## 17. Keterbatasan dan referensi
 

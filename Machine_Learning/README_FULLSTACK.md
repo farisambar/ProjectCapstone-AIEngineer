@@ -2,7 +2,11 @@
 
 **Capstone A26-CS218 · Ale's Place Cipoho**
 
-Dokumen ini merupakan panduan integrasi model AI Engineer ke backend dan website Full-Stack. Model sudah berjalan di Modal; tim Full-Stack tidak perlu training ulang, menjalankan Python, atau mengunduh file `.joblib` untuk memanggil API.
+1. Buka [Stok Dapur](https://stok.alesplacecipoho.web.id) → **Prediksi pemakaian**. Pilih tanggal besok (WIB), lalu sesuaikan indikator restoran tutup dan Ramadan.
+2. Klik **Buat prediksi ML**. Backend mengirim histori 28 hari ke XGBoost di Modal dan menyimpan estimasi pemakaian 17 bahan di PostgreSQL. Prediksi ulang memperbarui hasil untuk tanggal dan bahan yang sama.
+3. Pada **Insight stok besok**, klik **Buat insight** atau **Perbarui insight**. Panel menampilkan sumber analisis, ringkasan risiko, dan tindakan untuk bahan yang perlu diperhatikan.
+
+Layanan FastAPI berjalan di Modal. Backend website menangani autentikasi layanan, penyusunan histori dan penyimpanan hasil.
 
 ## 1. Informasi Layanan
 
@@ -96,11 +100,11 @@ Periksa alias nama pada website, misalnya `Letuce`, `Pakcoy Hidrofonik`, dan `Sa
 
 ## 5. Menyiapkan histori dari database
 
-Sumber yang tersedia pada backend adalah `stok_movement` dengan `tipe = 'penjualan'`. Route penjualan mencatat konsumsi dari jumlah menu terjual × resep, dengan jumlah movement negatif. Agregasikan `-jumlah` per bahan per tanggal, bukan saldo stok, pembelian, koreksi, atau barang terbuang.
+Kasir dan Rekap penjualan mencatat pengurangan bahan berdasarkan resep di `stok_movement` dengan `tipe = 'penjualan'`. Agregasikan `-jumlah` per bahan dan tanggal. Hindari mencatat ulang transaksi kasir melalui rekap. Pembelian, koreksi dan saldo fisik tidak masuk ke histori pemakaian.
 
 Untuk tanggal target `2026-11-01`, ambil `2026-10-04` sampai `2026-10-31` (inklusif). Gunakan kalender Asia/Jakarta. Sebelum membentuk input:
 
-- Pastikan 28 hari sudah selesai dicatat. Hari tanpa konsumsi yang **terkonfirmasi** diisi 0; hari dengan data belum tersedia tidak boleh dianggap 0.
+- Backend mengisi nol saat tidak ada pergerakan penjualan. Periksa kelengkapan pencatatan karena nilai nol juga dapat muncul saat transaksi belum dicatat.
 - Pastikan resep, satuan dan definisi pemakaian konsisten dengan training. Route penjualan mempunyai `buffer_pct`; histori dengan buffer tambahan tidak langsung setara target training. Jika buffer pernah dipakai, siapkan konsumsi tanpa buffer dari data transaksi dan resep historis yang relevan.
 - Jangan menggunakan nilai `opname_item.jumlah_aktual`, burn rate rata-rata, atau prediksi sebelumnya untuk menggantikan histori pemakaian.
 - Gunakan query agregasi langsung di backend; `GET /api/v1/stok/pergerakan` dibatasi 500 movement mentah per request dan dapat memotong histori.
@@ -125,7 +129,7 @@ GROUP BY k.tanggal, m.id_bahan
 ORDER BY m.id_bahan, k.tanggal;
 ```
 
-Query ini hanya boleh digunakan setelah kelengkapan histori, mapping dan satuan telah diverifikasi. `COALESCE` membentuk nol untuk hari tanpa movement; SQL ini sendiri tidak membuktikan data penjualan lengkap. Database produksi belum diperiksa langsung.
+Contoh SQL ini menunjukkan agregasi histori. Periksa pemetaan, satuan dan kelengkapan transaksi saat menyiapkan database baru.
 
 ## 6. Kontrak `POST /predict`
 
@@ -235,18 +239,26 @@ Gunakan hasil `requestForecast(payload, mapping)` sebagai body endpoint **Full-S
 
 Kirim 17 baris sekaligus, dengan UUID nyata. Route akan melakukan upsert ke `prediksi_pemakaian` (primary key `tanggal, bahan_id`), membulatkan hingga tiga desimal, dan mengembalikan HTTP `201` dengan `data.diterima = 17`. Alternatifnya, gunakan service penyimpanan yang sama di dalam backend tanpa HTTP ke server sendiri.
 
-Tambahkan route/trigger backend untuk mengatur pengambilan histori → panggil `requestForecast` → simpan hasil. Route otomatis ML tersebut **belum ada** pada ZIP Full-Stack yang diperiksa. Endpoint `/api/v1/prediksi/generate` yang ada sekarang adalah baseline Data Science, bukan pemanggil model Modal.
+### Prediksi melalui website
+
+[Route Express](https://github.com/VSaleXD/projek-asah/blob/main/backend/src/routes/prediksi.js) menerima `POST /api/v1/prediksi/generate-ml`. Contoh body dari [form prediksi](https://github.com/VSaleXD/projek-asah/blob/main/src/pages/Prediksi.jsx) untuk tanggal ilustratif berikut.
+
+```json
+{"prediction_date":"2026-12-20","is_store_closed":0,"is_ramadan_period":0}
+```
+
+Form mengirim tanggal dan dua indikator bernilai 0 atau 1. Backend menyusun 476 baris histori untuk `POST /predict` di Modal, memvalidasi 17 hasil, lalu menyimpannya dalam satu transaksi. Jika penyimpanan gagal, hasil sebelumnya tetap tersedia. Endpoint `POST /api/v1/prediksi/generate` menjalankan baseline Data Science.
 
 ## 8. Implementasi website dan hemat kuota
 
 - Jalankan prediksi satu kali setelah penjualan hari H selesai tercatat, untuk H+1, atau lewat tombol staf yang terotorisasi. Jangan inference otomatis setiap refresh halaman atau untuk setiap bahan.
-- Cek hasil tersimpan dahulu untuk tanggal dan versi model yang sama; gunakan kembali hasil tersebut. Cegah klik ganda/request paralel dan jangan melakukan retry tanpa batas.
+- Setiap klik **Buat prediksi ML** menjalankan inferensi ulang. Gunakan hasil tersimpan untuk membaca prediksi tanpa panggilan tambahan ke Modal.
 - Website membaca `GET /api/v1/prediksi?tanggal=YYYY-MM-DD` (hasil per bahan, termasuk `model_versi`) atau ringkasan `GET /api/v1/prediksi/ringkasan?tanggal=YYYY-MM-DD`.
 - Tampilkan nama bahan, estimasi pemakaian, satuan gram, tanggal, dan sumber model. Untuk bahan di luar 17 ID tampilkan “Tidak tersedia prediksi ML”, bukan 0 gram. Jika baseline DS digunakan, bedakan sumbernya. Pertahankan `timpa_model_lain: false` saat generate baseline agar hasil ML tidak tertimpa.
-- Catatan source code: `repo.js` saat ini menggunakan `COALESCE(..., 0)` untuk prediksi yang belum ada. Gunakan keberadaan baris pada tabel prediksi dan `model_versi` untuk membedakan prediksi nol yang valid dari data tidak tersedia. Sesuaikan ringkasan/UI sebelum menampilkan status ML.
+- Bedakan prediksi nol yang valid dari prediksi yang belum tersedia dengan memeriksa keberadaan baris dan versi model.
 - Stok fisik dan proses belanja tetap dikelola website; jangan menyamakan `predicted_usage` dengan jumlah yang harus dibeli.
 
-Status akun Modal per 4 Desember 2026: Starter, kredit dan usage limit $1/bulan, dashboard menampilkan total spend $0.00. Angka tampilan dapat dibulatkan; ini bukan bukti komputasi tidak memakai kredit. Tidak perlu menambahkan metode pembayaran. Jika kuota habis, layanan dapat tidak tersedia. Simpan dan tampilkan prediksi terakhir dengan tanggal yang benar, serta tandai bila prediksi baru gagal.
+Jika Modal tidak dapat diakses, periksa konfigurasi dan kuota layanan. Pastikan tanggal hasil tersimpan sesuai dengan tanggal yang diminta.
 
 ## 9. Penanganan error dan checklist integrasi
 
@@ -262,10 +274,9 @@ Status akun Modal per 4 Desember 2026: Starter, kredit dan usage limit $1/bulan,
 - [x] Uji online `/health` dan `/predict` menggunakan Proxy Token.
 - [x] Hasil online untuk 17 bahan identik dengan pengujian Colab.
 - [x] Penolakan histori kosong (422) diuji di Colab.
-- [ ] Mapping UUID dan satuan aktual pada database produksi.
-- [ ] Verifikasi histori 28 hari pada database website.
-- [ ] Integrasi pemanggilan API, penyimpanan, dan UI di Full-Stack.
-- [ ] Uji end-to-end pada staging/website produksi.
+- [x] Tim mencoba prediksi pada website Stok Dapur setelah integrasi.
+
+Untuk instalasi baru, periksa UUID, satuan gram, histori 28 hari, dan hasil yang tersimpan setelah prediksi ulang. Uji keberhasilan antarmuka saja tidak menjamin kelengkapan transaksi historis.
 
 ## 10. Referensi
 
@@ -274,4 +285,4 @@ Status akun Modal per 4 Desember 2026: Starter, kredit dan usage limit $1/bulan,
 - [Repository Data Science](https://github.com/Afdha5678/ProjectCapstone-DataScience) — dataset dan metadata estimasi pemakaian dari penjualan × BoM 2018.
 - [Dokumentasi autentikasi Modal](https://modal.com/docs/guide/webhook-proxy-auth).
 
-Panduan backend didasarkan pada source code ZIP Full-Stack yang tersedia dan file API AI Engineer, bukan pemeriksaan database produksi. Contoh integrasi JavaScript merupakan rancangan untuk diimplementasikan tim Full-Stack; belum dijalankan terhadap backend produksi. Model aktual telah diuji online melalui Google Colab. Hasil evaluasi XGBoost tersedia pada [final_model_evaluation.csv](model_artifacts_daily_17_simple/final_model_evaluation.csv); kesesuaian artefak dengan bobot deployment online belum diverifikasi ulang. Jangan memakai metrik LightGBM sebagai metrik XGBoost.
+Evaluasi [XGBoost v2.1.0](model_artifacts_daily_17_simple/final_model_evaluation.csv) menggunakan 527 baris data uji dari [dataset tim Data Science](https://github.com/Afdha5678/ProjectCapstone-DataScience/tree/main/tugas_mingguan/minggu-2/output/data_for_ai).

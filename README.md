@@ -1,11 +1,11 @@
 # AI Inventory Forecasting & Insight — Ale's Place Cipoho
 
-**Capstone A26-CS218 · Stok Makanan Sudah Habis · Asah 2026**  
+**Asah 2026 · A26-CS218 · Stok Dapur**
 **Track:** Next-Gen AI Engineer
 
 ## 1. Ringkasan Proyek
 
-Ale's Place Cipoho merupakan restoran yang melakukan pemeriksaan dan pencatatan stok bahan baku secara rutin. Proyek ini mengembangkan model Machine Learning untuk memperkirakan pemakaian sayuran dan bumbu segar pada hari berikutnya, sehingga hasil prediksi dapat menjadi informasi pendukung pemantauan kebutuhan bahan.
+Staf dapur Ale’s Place Cipoho memeriksa stok setiap malam dan perlu memperkirakan bahan yang akan dipakai esok hari. Stok Dapur menggabungkan prediksi pemakaian dengan stok terkini agar staf dapat mengenali risiko kekurangan sebelum menyusun daftar belanja.
 
 | Komponen | Keterangan |
 |---|---|
@@ -14,10 +14,10 @@ Ale's Place Cipoho merupakan restoran yang melakukan pemeriksaan dan pencatatan 
 | Horizon | H+1 (satu hari ke depan) |
 | Cakupan | 17 bahan: 11 sayuran dan 6 bumbu segar |
 | Algoritma kandidat | XGBoost dan LightGBM |
-| Model deployment (dilaporkan) | XGBoost — Shallow Trees (v2.1.0) |
-| Status | Model ML dan REST API tersedia; paket integrasi GenAI tersedia; integrasi website perlu verifikasi |
+| Model pada Modal | XGBoost Shallow Trees v2.1.0 |
+| Status | Prediksi ML dan AI Inventory Insight telah terintegrasi di [Stok Dapur](https://stok.alesplacecipoho.web.id) |
 
-Fitur tambahan **AI Inventory Insight** menggunakan Gemini untuk menjelaskan kondisi seluruh persediaan, dengan angka prediksi dan rekomendasi pembelian berasal dari backend, bukan dari LLM.
+**AI Inventory Insight** menggunakan Gemini 3.1 Flash-Lite untuk menjelaskan risiko stok dan tindakan pada maksimal 17 bahan aktif dengan prediksi H+1 tersimpan. Backend menghitung proyeksi sisa dan rekomendasi pembelian.
 
 ## 2. Dataset dan Cakupan Bahan
 
@@ -46,7 +46,7 @@ Dataset disediakan oleh tim Data Science (Afdha Auliya Atiq dan Hauzan Ziyadatul
 | 143 | Selada | | |
 | 84 | Lettuce | | |
 
-Seluruh bahan menggunakan satuan gram. Daftar tersebut merupakan cakupan prediksi pemakaian harian; frekuensi pembelian masing-masing bahan belum seluruhnya terkonfirmasi.
+Tim memilih bahan segar yang dibeli harian, tercantum dalam daftar bahan baku 2026, dan memiliki histori pemakaian pada dataset tim Data Science. Seluruh 17 bahan menggunakan satuan gram. Dari 161 bahan pada dataset awal, 38 memiliki estimasi pemakaian nol sepanjang periode.
 
 ## 3. Preprocessing
 
@@ -138,11 +138,17 @@ Model v2.1.0 disediakan melalui FastAPI dan deployment Modal. Inference tidak me
 
 Request `/predict` berisi `prediction_date` (YYYY-MM-DD), `is_store_closed` dan `is_ramadan_period` (0/1), serta `history` berisi tepat 476 baris (17 bahan × 28 hari sebelumnya). Setiap baris berisi `tanggal`, `id_bahan` (integer DS), `total_pemakaian` (finite, nonnegatif), `satuan_dasar` (`gram`). Histori harus lengkap tanpa duplikasi; data belum tercatat tidak boleh dianggap nol. Input invalid menghasilkan HTTP 422. Response berisi `model_version` dan `predictions` (tanggal, id_bahan, nama_bahan, satuan_dasar, predicted_usage).
 
-Panduan mapping UUID, histori, autentikasi dan integrasi: [README_FULLSTACK.md](Machine_Learning/README_FULLSTACK.md). AI Engineer menyediakan layanan AI; Full-Stack menyiapkan histori, memanggil API, menyimpan hasil, menghitung rekomendasi dan menampilkan UI. Integrasi produksi belum diverifikasi pada pembaruan README ini.
+Website memanggil [`POST /api/v1/prediksi/generate-ml`](https://github.com/VSaleXD/projek-asah/blob/main/backend/src/routes/prediksi.js). [Layanan forecast](https://github.com/VSaleXD/projek-asah/blob/main/backend/src/services/forecast.js) menghubungkan backend dengan Modal. Kredensial Modal hanya digunakan di server.
+
+1. Buka [Stok Dapur](https://stok.alesplacecipoho.web.id) → **Prediksi pemakaian**. Pilih tanggal besok (WIB), lalu sesuaikan indikator restoran tutup dan Ramadan.
+2. Klik **Buat prediksi ML**. Backend mengirim histori 28 hari ke XGBoost di Modal dan menyimpan estimasi pemakaian 17 bahan di PostgreSQL. Prediksi ulang memperbarui hasil untuk tanggal dan bahan yang sama.
+3. Pada **Insight stok besok**, klik **Buat insight** atau **Perbarui insight**. Panel menampilkan sumber analisis, ringkasan risiko, dan tindakan untuk bahan yang perlu diperhatikan.
+
+Lihat [panduan ML](Machine_Learning/README_FULLSTACK.md) dan [panduan GenAI](Generative_AI/README_GENAI_FULLSTACK.md).
 
 ## 7. Cara Menjalankan
 
-**Catatan reproduksibilitas dan freeze ML:** Notebook eksperimen masih menyebut LightGBM 17 sebagai model pilihan, sedangkan CSV evaluasi dan dokumentasi deployment mencatat XGBoost 17. Metrik XGBoost di atas berasal dari CSV, bukan hasil reproduksi notebook atau verifikasi bobot online. Notebook, bundle, API dan deployment dipertahankan tanpa perubahan untuk menjaga integrasi FS. Jangan menjalankan ulang training untuk mengganti artefak produksi.
+Langkah berikut mereproduksi eksperimen ML di Colab. Penggunaan website tidak memerlukan pelatihan ulang. Simpan hasil eksperimen terpisah dari artefak XGBoost v2.1.0 yang digunakan di Modal.
 
 1. Buka [notebook](Machine_Learning/Daily_Ingredient_Usage_Forecasting_17_Bahan.ipynb) di Google Colab.
 2. Unggah empat CSV dataset ke `/content` (tanpa ekstraksi ZIP di notebook).
@@ -192,7 +198,7 @@ Untuk deployment berikutnya (bukan langkah wajib sekarang), jalankan dari root r
 
 ## 8. Sumber dan Teknologi
 
-- Dataset dan metadata: [Tim Data Science](https://github.com/Afdha5678/ProjectCapstone-DataScience/tree/main), `METADATA_DATASET_AI.md`.
+- [Dataset dan metadata Data for AI](https://github.com/Afdha5678/ProjectCapstone-DataScience/tree/main/tugas_mingguan/minggu-2/output/data_for_ai) dari tim Data Science.
 - Referensi daftar bahan: dokumen stok restoran *FIX WORD GUDANG BARANG, LIST SO, LIST REPACK DLL*.
 - Repository integrasi: [Tim Full-Stack](https://github.com/VSaleXD/projek-asah/tree/main).
 
@@ -222,7 +228,7 @@ Model proprietary Google Gemini `gemini-3.1-flash-lite` digunakan melalui Gemini
 
 ### Alur dan batasan
 
-Backend menyiapkan snapshot seluruh bahan, stok saat ini, minimum, satuan, ketersediaan prediksi, prediksi H+1, proyeksi sisa dan rekomendasi yang sudah dihitung. Status dan prioritas dihitung deterministik. Gemini menghasilkan penjelasan masalah dan tindakan dalam JSON terstruktur; validator memeriksa ID prioritas, kelengkapan, duplikasi dan teks. Jika gagal, sistem menggunakan fallback rule-based. Prediksi nol berbeda dari prediksi tidak tersedia. XGBoost tetap terbatas pada 17 bahan; bahan lain dianalisis berdasarkan stok saat ini jika tidak memiliki prediksi.
+Insight stok besok di website mencakup hasil XGBoost yang tersimpan untuk H+1 WIB, hingga 17 bahan dari katalog model. Backend menghitung status, prioritas, proyeksi dan rekomendasi dari stok terkini. Gemini menulis penjelasan masalah dan tindakan, dengan fallback berbasis aturan saat provider gagal. Jika hasil XGBoost belum tersedia, panel meminta staf membuat prediksi dan backend melewati panggilan Gemini.
 
 ### Evaluasi fungsional (data sintetis)
 
@@ -236,28 +242,28 @@ Backend menyiapkan snapshot seluruh bahan, stok saat ini, minimum, satuan, keter
 
 Skenario All Safe terkendala HTTP 503 UNAVAILABLE. Pengujian 262 bahan sintetis (17 dengan prediksi, 245 tanpa prediksi) menghasilkan 31/31 prioritas. Pass rate fungsional bukan akurasi model atau jaminan bebas hallucination.
 
-| Pengujian JavaScript offline (hasil sebelumnya) | Lulus / total |
+| Pengujian otomatis modul integrasi | Lulus / total |
 |---|---:|
-| Service GenAI | 15/15 |
-| Adapter Full-Stack | 6/6 |
-| Endpoint handler | 7/7 |
-| Total | 28/28 |
+| [Service Gemini](Generative_AI/inventoryInsight.test.js) | 16/16 |
+| [Adapter data](Generative_AI/inventoryInsightAdapter.test.js) | 7/7 |
+| [Endpoint](Generative_AI/Endpoint/inventoryInsight.test.js) | 7/7 |
+| **Total** | **30/30 (100%)** |
 
-Pengujian menggunakan mock Router, Joi, query dan Gemini serta helper HTTP dan fungsi belanja FS. Bukan pengujian HTTP end-to-end; tidak dijalankan ulang pada pembaruan ini.
+Pengujian Node.js menggunakan simulasi panggilan Gemini dan akses database. Hasil ini mengukur perilaku modul, terpisah dari 14 skenario sintetis di Colab dan uji penggunaan website.
 
 ### Integrasi Full-Stack
 
-Endpoint usulan: `POST /api/v1/prediksi/inventory-insight`, body `{"tanggal":"2026-12-10"}` (contoh H+1 jika tanggal stok 2026-12-09, Asia/Jakarta). Header `x-kode-akses` mengikuti konfigurasi FS. Response sukses menggunakan envelope `{"data": ...}`. Adapter membaca bahan aktif dan prediksi tersimpan (DS atau ML), menggunakan fungsi rekomendasi belanja asli FS. Tidak ada perubahan endpoint ML. Fallback untuk kegagalan provider dengan snapshot valid tetap HTTP 200. Error aplikasi mengikuti kontrak FS.
+Panel memanggil [`POST /api/v1/prediksi/inventory-insight`](https://github.com/VSaleXD/projek-asah/blob/main/backend/src/routes/inventoryInsight.js) dengan tanggal besok (WIB). Jika prediksi belum tersedia, pengguna diminta membuat prediksi ML terlebih dahulu. Backend tidak memanggil Gemini pada kondisi ini.
 
 - [API Contract](Generative_AI/API_CONTRACT.md) dan [OpenAPI](Generative_AI/openapi.yaml).
 - [Adapter](Generative_AI/inventoryInsightAdapter.js) dan [route referensi](Generative_AI/Endpoint/inventoryInsight.js).
 - [Panduan pemasangan](Generative_AI/README_GENAI_FULLSTACK.md), termasuk penempatan service dan route yang memiliki nama file sama.
 
-Kode referensi tersedia, tetapi belum dipasang atau diuji pada website produksi. Kontrak masih perlu persetujuan FS. Cache, rate limit dan deduplikasi masih usulan.
+[Panel React](https://github.com/VSaleXD/projek-asah/blob/main/src/components/InventoryInsight.jsx) menampilkan hasil dari Gemini atau analisis berbasis aturan. Tim telah mencoba kedua fitur di website setelah integrasi.
 
 ### Konfigurasi dan privasi
 
-Konfigurasi backend `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GENAI_ENABLED=false` diserahkan langsung ke tim Full-Stack sebagai template terpisah; `.env.example` tidak disimpan di repository ini. API key asli hanya di environment backend, tidak di GitHub. Aktifkan setelah izin perusahaan, konfigurasi dan kuota dikonfirmasi. Jangan kirim histori transaksi, resep, harga, data pelanggan atau supplier. Free tier merupakan target Rp0, bukan jaminan. Gunakan pemanggilan on-demand dan timeout sesuai panduan integrasi; cache dan rate limit perlu diimplementasikan FS.
+Simpan `GEMINI_API_KEY`, `GEMINI_MODEL` dan `GENAI_ENABLED` pada environment backend. Nilai `GENAI_ENABLED=true` mengaktifkan Gemini. Jika dinonaktifkan, sistem menggunakan aturan lokal. Batasi data yang dikirim pada informasi bahan, stok dan batas minimum, prediksi, proyeksi, status, dan rekomendasi. Riwayat transaksi, resep, harga, identitas pelanggan dan kredensial tetap di server.
 
 ## 10. Keterbatasan dan Status Proyek
 
@@ -271,10 +277,16 @@ Konfigurasi backend `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.1-flash-lite`, `GEN
 | 2. Pengembangan model ML | Selesai |
 | 3. Preprocessing | Selesai |
 | 4. Dokumentasi sumber data dan library | Tercantum untuk ML, API dan GenAI |
-| 5. Generative AI | Paket referensi dan pengujian offline tersedia; handover dan integrasi website menunggu |
+| 5. Generative AI | AI Inventory Insight terintegrasi pada halaman Prediksi pemakaian |
 | 6. Perbandingan dan pemilihan model | Selesai |
-| 7. REST API bersama Full-Stack | API ML online dilaporkan teruji; end-to-end belum diverifikasi |
+| 7. REST API bersama Full-Stack | FastAPI di Modal terhubung dengan backend Stok Dapur |
 
-Side Quest yang dikerjakan: hyperparameter tuning, evaluasi data uji, error handling dan fallback GenAI, few-shot prompting, kontrak API dan spesifikasi OpenAPI. Verifikasi Swagger UI dan integrasi live masih diperlukan. Class balancing tidak diterapkan karena tugas ini merupakan regresi.
+### Side Quest dan bukti
 
-**Catatan verifikasi:** metrik ML diambil dari CSV snapshot repository, bukan pengujian ulang atau pemeriksaan bobot model online. Hasil GenAI diambil dari output notebook final.
+| Capaian | Bukti |
+|---|---|
+| Penyetelan hiperparameter | [WAPE validasi XGBoost turun relatif 9,57%](Machine_Learning/model_artifacts_daily_17_simple/tuning_improvement.csv) |
+| Evaluasi data uji | [Metrik Oktober 2026](Machine_Learning/model_artifacts_daily_17_simple/final_model_evaluation.csv) |
+| Prompt terstruktur dan few-shot | [Implementasi prompt](Generative_AI/inventoryInsight.js) |
+| Validasi dan penanganan kegagalan | [Pengujian service](Generative_AI/inventoryInsight.test.js) |
+| Dokumentasi API | [Swagger ML](Machine_Learning/README_FULLSTACK.md) dan [OpenAPI GenAI](Generative_AI/openapi.yaml) |
