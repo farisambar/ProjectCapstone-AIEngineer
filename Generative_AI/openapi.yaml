@@ -2,16 +2,16 @@ openapi: 3.0.3
 info:
   title: Ale's Place - AI Inventory Insight
   version: 3.0.0
-  description: Draft kontrak integrasi A26-CS218 berdasarkan API_CONTRACT.md dan snapshot Full-Stack. Kode referensi route tersedia dan telah diuji offline dengan mock; belum terintegrasi atau ter-deploy pada backend Full-Stack. Provider 429/503 ditangani fallback HTTP 200 jika snapshot valid. Tidak ada rate limit aplikasi atau HTTP 503 backend khusus yang dijanjikan.
+  description: Analisis stok besok di Stok Dapur untuk maksimal 17 bahan aktif dengan prediksi XGBoost tersimpan. Gunakan tanggal besok menurut WIB.
 servers:
 - url: /
-  description: Relatif terhadap host backend; belum tersedia untuk Try it out.
+  description: Relatif terhadap host backend tempat API dijalankan.
 paths:
   /api/v1/prediksi/inventory-insight:
     post:
-      summary: Generate AI Inventory Insight (usulan)
+      summary: Generate AI Inventory Insight
       operationId: generateInventoryInsight
-      description: Backend mengambil saldo terkini seluruh bahan aktif dan prediksi tersimpan H+1 (DS atau ML). Tidak menerima data stok dari browser. Autentikasi wajib jika KODE_AKSES dikonfigurasi; middleware FS melewati pemeriksaan jika kosong.
+      description: Backend membaca hasil XGBoost versi aktif dan stok terkini untuk bahan dalam katalog model pada H+1 WIB. Kode akses diperlukan jika KODE_AKSES dikonfigurasi.
       security:
       - KodeAkses: []
       requestBody:
@@ -24,7 +24,7 @@ paths:
               tanggal: '2026-12-10'
       responses:
         '200':
-          description: 'Analisis berhasil, termasuk fallback. Contoh sintetis; adapter database menghasilkan is_simulated=false. Prediksi hilang: jumlah_prediksi, proyeksi_sisa, rekomendasi_belanja null. Prediksi nol tetap 0. Fallback: model null, source RULE_BASED, fallback_used true; sukses AI: fallback_reason null.'
+          description: Analisis berhasil, termasuk fallback. Prediksi nol tetap 0. Jika hasil XGBoost belum ada, ringkasan dan prioritas kosong dan Gemini dilewati.
           content:
             application/json:
               schema:
@@ -36,14 +36,14 @@ paths:
                     data:
                       tanggal_stok: '2026-12-09'
                       tanggal_prediksi: '2026-12-10'
-                      is_simulated: true
+                      is_simulated: false
                       model: gemini-3.1-flash-lite
                       insight_version: 3.0.0
                       ringkasan:
-                        total_bahan: 6
-                        perlu_perhatian: 3
+                        total_bahan: 4
+                        perlu_perhatian: 2
                         proyeksi_aman: 2
-                        tanpa_prediksi: 2
+                        tanpa_prediksi: 0
                       prioritas:
                       - nama: Tomat
                         satuan: gram
@@ -59,20 +59,6 @@ paths:
                         rekomendasi_belanja: 2300
                         masalah: Stok Tomat di bawah minimum dan diproyeksikan tidak mencukupi kebutuhan besok.
                         tindakan: Lakukan pengadaan sesuai rekomendasi sistem.
-                      - nama: Saus Sambal
-                        satuan: ml
-                        level_prioritas: 3
-                        tingkat_urgensi: PERINGATAN
-                        stok: 200
-                        stok_minimum: 500
-                        prediksi_tersedia: false
-                        jumlah_prediksi: null
-                        proyeksi_sisa: null
-                        status_saat_ini: DI_BAWAH_MINIMUM
-                        status_proyeksi: TIDAK_TERSEDIA
-                        rekomendasi_belanja: null
-                        masalah: Stok Saus Sambal di bawah minimum dan data prediksi tidak tersedia.
-                        tindakan: Periksa stok fisik dan kebutuhan pengadaan.
                       - nama: Bawang Bombay
                         satuan: gram
                         level_prioritas: 4
@@ -87,7 +73,7 @@ paths:
                         rekomendasi_belanja: 1500
                         masalah: Proyeksi stok Bawang Bombay akan berada di bawah batas minimum.
                         tindakan: Segera lakukan pengadaan untuk menjaga ketersediaan stok.
-                      catatan: Analisis terbatas karena data prediksi tidak tersedia untuk beberapa item.
+                      catatan: ''
                       validation_passed: true
                       source: GENERATIVE_AI
                       fallback_used: false
@@ -98,14 +84,14 @@ paths:
                     data:
                       tanggal_stok: '2026-12-09'
                       tanggal_prediksi: '2026-12-10'
-                      is_simulated: true
+                      is_simulated: false
                       model: null
                       insight_version: 3.0.0
                       ringkasan:
-                        total_bahan: 6
-                        perlu_perhatian: 3
+                        total_bahan: 4
+                        perlu_perhatian: 2
                         proyeksi_aman: 2
-                        tanpa_prediksi: 2
+                        tanpa_prediksi: 0
                       prioritas:
                       - nama: Tomat
                         satuan: gram
@@ -121,20 +107,6 @@ paths:
                         rekomendasi_belanja: 2300
                         masalah: Stok saat ini di bawah minimum; Proyeksi stok habis atau kurang.
                         tindakan: Ikuti rekomendasi pembelian sistem.
-                      - nama: Saus Sambal
-                        satuan: ml
-                        level_prioritas: 3
-                        tingkat_urgensi: PERINGATAN
-                        stok: 200
-                        stok_minimum: 500
-                        prediksi_tersedia: false
-                        jumlah_prediksi: null
-                        proyeksi_sisa: null
-                        status_saat_ini: DI_BAWAH_MINIMUM
-                        status_proyeksi: TIDAK_TERSEDIA
-                        rekomendasi_belanja: null
-                        masalah: Stok saat ini di bawah minimum; Prediksi belum tersedia.
-                        tindakan: Periksa stok fisik dan kebutuhan pengadaan.
                       - nama: Bawang Bombay
                         satuan: gram
                         level_prioritas: 4
@@ -149,7 +121,7 @@ paths:
                         rekomendasi_belanja: 1500
                         masalah: Proyeksi stok di bawah minimum.
                         tindakan: Ikuti rekomendasi pembelian sistem.
-                      catatan: Analisis menggunakan aturan persediaan sistem. Prediksi belum tersedia untuk 2 bahan.
+                      catatan: Analisis menggunakan aturan persediaan sistem.
                       validation_passed: true
                       source: RULE_BASED
                       fallback_used: true
@@ -351,6 +323,7 @@ components:
           type: string
           nullable: true
           enum:
+          - NO_PREDICTIONS
           - GENAI_DISABLED
           - MISSING_API_KEY
           - EMPTY_AI_RESPONSE

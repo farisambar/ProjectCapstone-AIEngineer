@@ -1,6 +1,7 @@
 # AI Inventory Forecasting & Insight — Ale's Place Cipoho
 
 **Asah 2026 · A26-CS218 · Stok Dapur**
+
 **Track:** Next-Gen AI Engineer
 
 ## 1. Ringkasan Proyek

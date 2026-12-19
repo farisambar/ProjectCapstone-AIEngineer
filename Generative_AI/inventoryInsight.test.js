@@ -16,3 +16,13 @@ test('reject incorrect projection',()=>{const x=structuredClone(sample);x.bahan_
 test('zero differs from missing',()=>{const x=enrichInventoryStatus(sample).bahan_baku;assert.equal(x[3].jumlah_prediksi,0);assert.equal(x[3].prediksi_tersedia,true);assert.equal(x[4].jumlah_prediksi,null);assert.equal(x[4].status_proyeksi,'TIDAK_TERSEDIA');});
 
 test('provider 503 fallback',async()=>{const r=await run(async()=>{throw {status:503}});assert.equal(r.fallback_reason,'AI_SERVICE_ERROR');assert.equal(r.source,'RULE_BASED');assert.equal(r.prioritas.length,3);});
+
+test('does not call Gemini without eligible forecasts', async () => {
+  const result = await generateSafeInventoryInsight({ ...sample, bahan_baku: [] }, {
+    enabled: true,
+    aiGenerator: async () => assert.fail('unexpected provider call'),
+  });
+  assert.equal(result.fallback_reason, 'NO_PREDICTIONS');
+  assert.equal(result.ringkasan.total_bahan, 0);
+  assert.deepEqual(result.prioritas, []);
+});
