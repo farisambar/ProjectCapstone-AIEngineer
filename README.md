@@ -147,6 +147,12 @@ Website memanggil [`POST /api/v1/prediksi/generate-ml`](https://github.com/VSale
 
 Lihat [panduan ML](Machine_Learning/README_FULLSTACK.md) dan [panduan GenAI](Generative_AI/README_GENAI_FULLSTACK.md).
 
+### Unduh Model AI
+
+Model XGBoost Shallow Trees v2.1.0:
+- File: `daily_ingredient_usage_forecaster.joblib`
+- [Unduh model melalui Google Drive](https://drive.google.com/drive/folders/1k0_W7P0NNoAg8fDOu9A9UR4OqeZ-rky1)
+
 ## 7. Cara Menjalankan
 
 Langkah berikut mereproduksi eksperimen ML di Colab. Penggunaan website tidak memerlukan pelatihan ulang. Simpan hasil eksperimen terpisah dari artefak XGBoost v2.1.0 yang digunakan di Modal.
